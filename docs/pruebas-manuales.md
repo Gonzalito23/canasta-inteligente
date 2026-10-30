@@ -53,11 +53,11 @@ El resumen tiene que mostrar 5000 precios, no 10000. Después: `Remove-Item data
 ## 5. Probar otra zona
 
 ```
-python -m canasta --db data\otra.db ingesta --secuencial --centro "-34.6037,-58.3816" --radio-km 3
+python -m canasta --db data\otra.db ingesta --secuencial --centro=-34.6037,-58.3816 --radio-km 3
 python -m canasta --db data\otra.db resumen
 ```
 
-Ese ejemplo carga el microcentro de CABA. `--radio-km 0` carga todo el país (tarda varios minutos).
+Ese ejemplo carga el microcentro de CABA: 209 sucursales y ~800.000 precios, tarda ~2 minutos. El `=` en `--centro=` es necesario porque la latitud empieza con `-`. `--radio-km 0` carga todo el país (tarda varios minutos).
 
 ## 6. Servidor mock
 
