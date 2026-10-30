@@ -25,6 +25,14 @@ def main(argv: list[str] | None = None) -> None:
     p_ing.add_argument("--limite", type=int, help="cortar tras N filas en zona")
     p_ing.add_argument("--secuencial", action="store_true", help="línea base sin concurrencia")
 
+    sub.add_parser("resumen", help="qué hay cargado en la base")
+
+    p_bus = sub.add_parser("buscar", help="buscar un producto y comparar precios entre cadenas")
+    p_bus.add_argument("texto", nargs="+", help='palabras a buscar, ej.: leche entera serenisima')
+    p_bus.add_argument("--limite", type=int, default=10)
+    p_bus.add_argument("--cadena", help="solo productos que vende esta cadena (texto parcial)")
+    p_bus.add_argument("--detalle", action="store_true", help="mostrar el precio en cada cadena")
+
     p_opt = sub.add_parser("optimizar", help="canasta óptima para una lista")
     p_opt.add_argument("lista", help="archivo de texto, un producto por línea")
     p_opt.add_argument("--k", type=int, default=1, help="máximo de comercios a combinar")
@@ -49,5 +57,43 @@ def main(argv: list[str] | None = None) -> None:
         for k in sorted(c):
             print(f"{k:>28}: {c[k]}")
         print("conteo OK" if secuencial.verificar_conteo(c) else "¡ERROR: se perdieron filas!")
+    elif args.comando in ("resumen", "buscar"):
+        if not args.db.exists():
+            raise SystemExit(f"No existe {args.db}; corré primero: python -m canasta ingesta --secuencial")
+        from canasta import consultas
+        from canasta.db.conexion import conectar
+        con = conectar(args.db)
+        if args.comando == "resumen":
+            _imprimir_resumen(consultas.resumen(con))
+        else:
+            _imprimir_busqueda(consultas.buscar(con, " ".join(args.texto), args.limite, args.cadena), args.detalle)
+        con.close()
     else:
         raise SystemExit(f"'{args.comando}' todavía no está implementado")
+
+
+def _pesos(x: float) -> str:
+    return "$" + f"{x:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def _imprimir_resumen(r: dict) -> None:
+    print(f"Fechas: {', '.join(r['fechas']) or '-'}")
+    print(f"Sucursales: {r['sucursales']}   Productos: {r['productos']}   Precios: {r['precios']}\n")
+    print(f"{'Cadena':<45} {'Sucursales':>10} {'Productos':>10} {'Precios':>10}")
+    for cadena, suc, prod, prec in r["por_cadena"]:
+        print(f"{cadena[:45]:<45} {suc:>10} {prod:>10} {prec:>10}")
+
+
+def _imprimir_busqueda(resultados: list, detalle: bool) -> None:
+    if not resultados:
+        print("Sin resultados. Probá con menos palabras o sin tildes.")
+        return
+    print(f"{'Producto':<46} {'Presentación':>12} {'Más barato':>12} {'Más caro':>12} {'Cadenas':>8} {'$/kg·l·un':>12}")
+    for r in resultados:
+        por_unidad = _pesos(r.por_unidad) if r.por_unidad else "-"
+        print(f"{r.descripcion[:46]:<46} {r.presentacion:>12} {_pesos(r.minimo):>12} "
+              f"{_pesos(r.maximo):>12} {r.cadenas:>8} {por_unidad:>12}")
+        if detalle:
+            for d in r.detalle:
+                print(f"    {d.cadena[:30]:<30} {d.sucursal[:28]:<28} {_pesos(d.precio):>12}")
+            print()

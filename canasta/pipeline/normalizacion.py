@@ -19,9 +19,9 @@ for _alias, _destino in [
     for a in _alias:
         _ALIAS[a] = _destino
 
-# "X 500 GRS", "1.5L", "x500g", "2,25 LTS"
+# "X 500 GRS", "1.5L", "x500g", "2,25 LTS", "BOT-1000-ml." (formato Cencosud)
 _RE_CANTIDAD = re.compile(
-    r"(\d+(?:[.,]\d+)?)\s*(kgs?|kgr|kilos?|grs?|grm|gr|g|lts?|ltr|litros?|l|ml|cc|cm3)\.?(?![a-z])",
+    r"(\d+(?:[.,]\d+)?)[\s-]*(kgs?|kgr|kilos?|grs?|grm|gr|g|lts?|ltr|litros?|l|ml|cc|cm3)\.?(?![a-z])",
     re.IGNORECASE,
 )
 
@@ -36,20 +36,25 @@ def unidad_base(texto: str) -> tuple[str, float] | None:
 
 
 def extraer_presentacion(f: FilaPrecio) -> tuple[float | None, str | None]:
-    """Cantidad en unidad base. Prioriza los campos numéricos; si dicen '1 UNI', busca el tamaño en la descripción."""
-    cantidad = _a_float(f.cantidad_presentacion)
-    unidad = unidad_base(f.unidad_presentacion)
-    if unidad and unidad[0] != "un" and cantidad:
-        return cantidad * unidad[1], unidad[0]
+    """Cantidad en unidad base.
 
+    Prioriza el tamaño escrito en la descripción: hay cadenas que informan mal los campos numéricos
+    (Cencosud manda '1.00 | ml.' para una botella de 1 L). Si la descripción no dice nada, usa los campos.
+    """
     coincidencias = _RE_CANTIDAD.findall(f.descripcion)
     if coincidencias:
         numero, u = coincidencias[-1]
         base, factor = _ALIAS[u.lower()]
-        return float(numero.replace(",", ".")) * factor, base
+        valor = float(numero.replace(",", "."))
+        if valor > 0:
+            return valor * factor, base
 
-    if unidad:  # unidad 'un'
-        return cantidad or 1.0, "un"
+    cantidad = _a_float(f.cantidad_presentacion)
+    unidad = unidad_base(f.unidad_presentacion)
+    if unidad and cantidad:
+        return cantidad * unidad[1], unidad[0]
+    if unidad:  # unidad sin cantidad
+        return 1.0, unidad[0]
     return None, None
 
 

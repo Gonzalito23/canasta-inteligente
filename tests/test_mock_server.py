@@ -46,7 +46,8 @@ async def test_latencia_se_respeta_y_es_concurrente():
     finally:
         await srv.close()
     assert all(x.status == 200 for x in r)
-    assert 0.2 <= dt < 1.0   # 10 pedidos simultáneos tardan ~1 latencia, no 10
+    # 10 pedidos simultáneos tardan ~1 latencia, no 10 (margen por la resolución del reloj de Windows)
+    assert 0.18 <= dt < 1.0
 
 
 async def test_errores_simulados_y_404():

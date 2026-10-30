@@ -21,11 +21,15 @@ python -m canasta initdb                     # crea el esquema SQLite
 python -m canasta ingesta --fuente mock      # pipeline concurrente
 python -m canasta ingesta --secuencial       # línea base (Mar del Plata + Batán, radio 20 km)
 python -m canasta ingesta --secuencial --radio-km 0   # todo el país
+python -m canasta resumen                    # qué hay en la base
+python -m canasta buscar leche entera --detalle   # comparar precios entre cadenas
 python -m canasta optimizar lista.txt --k 2
 python -m mock_server --n 500 --latencia-ms 200   # servidor mock en http://127.0.0.1:8080
 python benchmarks/run_all.py                 # regenera CSV y gráficos
 pytest
 ```
+
+Guía paso a paso para probar a mano: [docs/pruebas-manuales.md](docs/pruebas-manuales.md).
 
 ## Estructura
 

@@ -28,6 +28,9 @@ def test_unidad_base(texto, esperado):
     ("PEPINO", "1", "KGM", (1.0, "kg")),
     ("CEPILLO PARA ROPA", "1", "UN", (1.0, "un")),
     ("PACK", "6", "UNI", (6.0, "un")),
+    # Cencosud: campos numéricos mal informados, el tamaño real está en la descripción
+    ("Leche Entera 3% Casanto 1L SCH-1000-ml.", "1.00", "ml.", (1.0, "l")),
+    ("Yerba mate ROMANCE c/ palo suave PAQ-1000-gr.", "1.00", "gr.", (1.0, "kg")),
 ])
 def test_presentacion(desc, cant, unidad, esperado):
     r = normalizar_fila(fila(desc, cant, unidad))

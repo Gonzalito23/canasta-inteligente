@@ -1,0 +1,97 @@
+"""Consultas de lectura sobre la base, para explorar los datos desde la CLI."""
+import sqlite3
+import unicodedata
+from dataclasses import dataclass
+
+
+@dataclass(slots=True)
+class PrecioEnCadena:
+    cadena: str
+    sucursal: str
+    precio: float          # el más barato de la cadena (promo si hay)
+
+
+@dataclass(slots=True)
+class ResultadoBusqueda:
+    producto_id: int
+    descripcion: str
+    marca: str
+    cantidad: float | None
+    unidad: str | None
+    minimo: float
+    maximo: float
+    cadenas: int
+    detalle: list[PrecioEnCadena]
+
+    @property
+    def presentacion(self) -> str:
+        if not self.cantidad or not self.unidad:
+            return ""
+        if self.unidad == "kg" and self.cantidad < 1:
+            return f"{self.cantidad * 1000:g} g"
+        if self.unidad == "l" and self.cantidad < 1:
+            return f"{self.cantidad * 1000:g} ml"
+        return f"{self.cantidad:g} {self.unidad}"
+
+    @property
+    def por_unidad(self) -> float | None:
+        return self.minimo / self.cantidad if self.cantidad else None
+
+
+def _sin_tildes(s: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+
+
+def buscar(con: sqlite3.Connection, texto: str, limite: int = 15, cadena: str | None = None) -> list[ResultadoBusqueda]:
+    """Productos cuya descripción o marca contiene todas las palabras de `texto`.
+
+    Ordena por cantidad de cadenas que lo venden (los más comparables primero) y luego por precio.
+    """
+    palabras = _sin_tildes(texto).upper().split()
+    if not palabras:
+        return []
+    where = " AND ".join("(pr.descripcion || ' ' || COALESCE(pr.marca, '')) LIKE ?" for _ in palabras)
+    params: list = [f"%{p}%" for p in palabras]
+    filtro_cadena = ""
+    if cadena:
+        filtro_cadena = "AND c.cadena LIKE ?"
+        params.append(f"%{cadena}%")
+    filas = con.execute(f"""
+        SELECT pr.id, pr.descripcion, COALESCE(pr.marca, ''), pr.cantidad, pr.unidad,
+               MIN(COALESCE(p.precio_promo, p.precio_lista)), MAX(COALESCE(p.precio_promo, p.precio_lista)),
+               COUNT(DISTINCT c.cadena)
+        FROM producto pr
+        JOIN precio p   ON p.producto_id = pr.id
+        JOIN comercio c ON c.id = p.comercio_id
+        WHERE {where} {filtro_cadena}
+        GROUP BY pr.id
+        ORDER BY COUNT(DISTINCT c.cadena) DESC, MIN(COALESCE(p.precio_promo, p.precio_lista))
+        LIMIT ?""", (*params, limite)).fetchall()
+    return [ResultadoBusqueda(*f, detalle=_detalle(con, f[0])) for f in filas]
+
+
+def _detalle(con: sqlite3.Connection, producto_id: int) -> list[PrecioEnCadena]:
+    """Por cada cadena, la sucursal más barata para ese producto."""
+    filas = con.execute("""
+        SELECT cadena, nombre, precio FROM (
+            SELECT c.cadena, c.nombre, COALESCE(p.precio_promo, p.precio_lista) AS precio,
+                   ROW_NUMBER() OVER (PARTITION BY c.cadena
+                                      ORDER BY COALESCE(p.precio_promo, p.precio_lista)) AS n
+            FROM precio p JOIN comercio c ON c.id = p.comercio_id
+            WHERE p.producto_id = ?)
+        WHERE n = 1 ORDER BY precio""", (producto_id,)).fetchall()
+    return [PrecioEnCadena(*f) for f in filas]
+
+
+def resumen(con: sqlite3.Connection) -> dict:
+    q = lambda sql: con.execute(sql).fetchall()
+    return {
+        "fechas": [r[0] for r in q("SELECT DISTINCT fecha FROM precio ORDER BY 1")],
+        "sucursales": q("SELECT COUNT(*) FROM comercio")[0][0],
+        "productos": q("SELECT COUNT(*) FROM producto")[0][0],
+        "precios": q("SELECT COUNT(*) FROM precio")[0][0],
+        "por_cadena": q("""
+            SELECT c.cadena, COUNT(DISTINCT c.id), COUNT(DISTINCT p.producto_id), COUNT(*)
+            FROM precio p JOIN comercio c ON c.id = p.comercio_id
+            GROUP BY 1 ORDER BY 4 DESC"""),
+    }
