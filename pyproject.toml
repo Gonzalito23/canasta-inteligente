@@ -1,0 +1,34 @@
+[project]
+name = "canasta-inteligente"
+version = "0.1.0"
+description = "Optimizador de canasta de supermercado con pipeline concurrente sobre datos SEPA"
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.9",
+    "rapidfuzz>=3.6",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "matplotlib>=3.8",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+canasta = "canasta.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["canasta*"]
+
+[tool.setuptools.package-data]
+canasta = ["db/schema.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
