@@ -5,6 +5,7 @@ supermercados) conviene comprarla, comparando precio por unidad de medida.
 
 Datos: SEPA / Precios Claros (Secretaría de Comercio), licencia CC BY 4.0.
 Son los precios que informan las cadenas, no una foto de la góndola.
+datos.produccion.gob.ar/dataset/sepa-precios
 
 ## Instalación (Python 3.12)
 
