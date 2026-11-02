@@ -1,4 +1,5 @@
 """Consultas de lectura sobre la base, para explorar los datos desde la CLI."""
+import hashlib
 import sqlite3
 import unicodedata
 from dataclasses import dataclass
@@ -81,6 +82,24 @@ def _detalle(con: sqlite3.Connection, producto_id: int) -> list[PrecioEnCadena]:
             WHERE p.producto_id = ?)
         WHERE n = 1 ORDER BY precio""", (producto_id,)).fetchall()
     return [PrecioEnCadena(*f) for f in filas]
+
+
+def huella(con: sqlite3.Connection) -> str:
+    """Hash del contenido de la base, sin ids internos ni orden de inserción.
+
+    Dos ingestas de la misma entrada dan la misma huella aunque una sea secuencial y otra
+    concurrente, o usen distinta cantidad de procesos (RNF-2.5, experimento E7).
+    """
+    h = hashlib.sha256()
+    for sql in (
+        "SELECT id, cadena, nombre, direccion, localidad, provincia, lat, lon FROM comercio ORDER BY id",
+        "SELECT codigo, ean, descripcion, marca, cantidad, unidad, origen FROM producto ORDER BY codigo",
+        """SELECT pr.codigo, p.comercio_id, p.fecha, p.precio_lista, p.precio_promo
+           FROM precio p JOIN producto pr ON pr.id = p.producto_id ORDER BY 1, 2, 3""",
+    ):
+        for fila in con.execute(sql):
+            h.update(repr(fila).encode())
+    return h.hexdigest()
 
 
 def resumen(con: sqlite3.Connection) -> dict:

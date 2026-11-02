@@ -1,5 +1,6 @@
 """Configuración central: rutas y parámetros de concurrencia."""
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -13,8 +14,24 @@ RADIO_KM = 20.0
 LOCALIDADES = ("mar del plata", "batan")
 
 N_PROCESOS = os.cpu_count() or 4
-MAX_CONEXIONES_POR_DOMINIO = 16
 TAM_COLA = 100          # maxsize de las colas -> contrapresión
-TAM_LOTE = 1_000        # filas por tarea enviada al pool
-REINTENTOS = 3
-TIMEOUT_HTTP = 10       # segundos
+TAM_LOTE = 1_000        # filas por lote de normalización y escritura
+FILAS_POR_TRANSACCION = 50_000   # el escritor hace commit cada ~N filas (siempre entre empresas completas)
+
+# Descargas (colectores asíncronos)
+MOCK_URL = "http://127.0.0.1:8080"
+CONCURRENCIA_DESCARGAS = 16       # descargas simultáneas en total
+MAX_CONEXIONES_POR_DOMINIO = 16   # tope por dominio (Semaphore), para no saturar ni ser bloqueados
+REINTENTOS = 3                    # reintentos después del primer intento
+BACKOFF_BASE = 0.5                # segundos; la espera se duplica en cada reintento
+TIMEOUT_HTTP = 10                 # segundos por pedido
+
+
+@dataclass(frozen=True)
+class ConfigDescargas:
+    """Parámetros de los colectores. La CLI, los tests y los benchmarks los sobrescriben con `replace`."""
+    concurrencia: int = CONCURRENCIA_DESCARGAS
+    max_por_dominio: int = MAX_CONEXIONES_POR_DOMINIO
+    reintentos: int = REINTENTOS
+    backoff_base: float = BACKOFF_BASE
+    timeout: float = TIMEOUT_HTTP

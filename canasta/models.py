@@ -1,6 +1,53 @@
 """Estructuras livianas que viajan entre etapas (baratas de serializar con pickle)."""
 from collections import Counter
 from dataclasses import dataclass, field
+from typing import Literal
+
+
+@dataclass(slots=True, frozen=True)
+class Fuente:
+    """De dónde sale la ingesta: un ZIP diario de SEPA en disco o un servidor (mock) con /indice."""
+    tipo: Literal["archivo", "mock"]
+    ubicacion: str           # ruta del ZIP o URL base del servidor
+
+    @staticmethod
+    def archivo(ruta) -> "Fuente":
+        return Fuente("archivo", str(ruta))
+
+    @staticmethod
+    def mock(url: str) -> "Fuente":
+        return Fuente("mock", url.rstrip("/"))
+
+
+@dataclass(slots=True, frozen=True)
+class Pedido:
+    """Un archivo a descargar."""
+    url: str
+    fecha: str
+    nombre: str
+
+
+@dataclass(slots=True)
+class Descarga:
+    """ZIP de una empresa, listo para parsear.
+
+    Trae los bytes (`datos`) si vino por red, o solo la referencia (`ruta` + `miembro`) si está
+    dentro del ZIP diario en disco: así a los procesos se les manda una referencia liviana y no
+    cientos de MB serializados (RNF-2.4).
+    """
+    fecha: str
+    nombre: str
+    datos: bytes | None = None
+    ruta: str | None = None
+    miembro: str | None = None
+
+
+@dataclass(slots=True, frozen=True)
+class Fallido:
+    """Pedido que no se pudo descargar después de agotar los reintentos."""
+    url: str
+    motivo: str              # "timeout", "conexion", "http_503", ...
+    intentos: int
 
 
 @dataclass(slots=True, frozen=True)
@@ -74,6 +121,8 @@ class Reporte:
     """
     etapas: dict[str, Counter] = field(default_factory=dict)
     segundos: float = 0.0
+    fallidos: list[Fallido] = field(default_factory=list)
+    interrumpido: bool = False
 
     def etapa(self, nombre: str) -> Counter:
         return self.etapas.setdefault(nombre, Counter())
@@ -81,6 +130,7 @@ class Reporte:
     def sumar(self, otro: "Reporte") -> None:
         for nombre, c in otro.etapas.items():
             self.etapa(nombre).update(c)
+        self.fallidos.extend(otro.fallidos)
 
     def cuadra(self, cadena: tuple[str, ...] = ()) -> bool:
         """Cada etapa cumple entradas = salidas + descartes, y en `cadena` lo que sale de
@@ -90,3 +140,12 @@ class Reporte:
             self.etapa(a)["salidas"] == self.etapa(b)["entradas"] for a, b in zip(cadena, cadena[1:])
         )
         return balanceadas and encadenadas
+
+
+@dataclass(slots=True)
+class ResultadoEmpresa:
+    """Lo que devuelve un proceso al terminar una empresa: sus sucursales en zona,
+    los lotes normalizados y sus contadores, listos para el escritor único."""
+    comercios: list[Comercio]
+    lotes: list[list[FilaNormalizada]]
+    reporte: Reporte

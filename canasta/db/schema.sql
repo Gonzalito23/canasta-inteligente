@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS producto (
     marca       TEXT,
     cantidad    REAL,           -- en unidad base
     unidad      TEXT,           -- 'kg', 'l' o 'un'
-    categoria   TEXT
+    categoria   TEXT,
+    origen      TEXT            -- sucursal que definió descripción y tamaño: la de menor id (determinista)
 );
 
 CREATE TABLE IF NOT EXISTS precio (

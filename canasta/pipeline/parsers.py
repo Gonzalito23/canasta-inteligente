@@ -11,21 +11,31 @@ from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
-from canasta.models import Comercio, FilaPrecio, Reporte
+from canasta.models import Comercio, Descarga, FilaPrecio, Reporte
 from canasta.zona import Zona
 
 SEP = "|"
 _PIE = re.compile(r"\W*[uú]ltima actualizaci", re.IGNORECASE)   # "Última actualización: ..." y variantes
 
 
-def iter_zips_internos(zip_path: Path) -> Iterator[tuple[str, str, bytes]]:
-    """Recorre el ZIP diario y devuelve (fecha, nombre, bytes) de cada ZIP de empresa."""
+def listar_archivo(zip_path: Path | str) -> list[Descarga]:
+    """Una Descarga por cada ZIP de empresa del ZIP diario. Solo referencias: no lee los datos."""
     with zipfile.ZipFile(zip_path) as externo:
+        descargas = []
         for info in externo.infolist():
             if not info.filename.endswith(".zip"):
                 continue
             fecha, _, nombre = info.filename.partition("/")
-            yield fecha, nombre, externo.read(info)
+            descargas.append(Descarga(fecha, nombre, ruta=str(zip_path), miembro=info.filename))
+        return descargas
+
+
+def leer_datos(descarga: Descarga) -> bytes:
+    """Bytes del ZIP de la empresa: los que vinieron por red o los que están en el ZIP diario."""
+    if descarga.datos is not None:
+        return descarga.datos
+    with zipfile.ZipFile(descarga.ruta) as externo:
+        return externo.read(descarga.miembro)
 
 
 def _leer_csv(zf: zipfile.ZipFile, nombre: str, contador: Counter | None = None) -> Iterator[dict[str, str]]:

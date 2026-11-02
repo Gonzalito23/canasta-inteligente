@@ -12,7 +12,9 @@ import asyncio
 import io
 import random
 import sqlite3
+import threading
 import zipfile
+from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -41,6 +43,7 @@ class ConfigMock:
     latencia_ms: float = 200
     jitter_ms: float = 0
     tasa_error: float = 0.0       # probabilidad de responder 503 (para probar reintentos)
+    fallas_iniciales: int = 0     # cada sucursal responde 503 a sus primeros K pedidos
     productos: int = 2000         # productos por sucursal (antes de quitar faltantes)
     faltantes: float = 0.1        # fracción del catálogo que cada sucursal no tiene
     semilla: int = 42
@@ -54,6 +57,7 @@ Producto = tuple[str, str, str, float]
 
 CONFIG = web.AppKey("config", ConfigMock)
 CATALOGO = web.AppKey("catalogo", list)
+PEDIDOS = web.AppKey("pedidos", Counter)    # pedidos recibidos por sucursal
 
 
 def cargar_catalogo(cfg: ConfigMock) -> list[Producto]:
@@ -112,7 +116,7 @@ def generar_zip(cfg: ConfigMock, catalogo: list[Producto], i: int) -> bytes:
 
 def crear_app(cfg: ConfigMock) -> web.Application:
     catalogo = cargar_catalogo(cfg)
-    rng_red = random.Random(cfg.semilla)   # latencia y errores
+    pedidos_por_sucursal: Counter = Counter()
 
     @lru_cache(maxsize=None)
     def zip_de(i: int) -> bytes:
@@ -130,9 +134,14 @@ def crear_app(cfg: ConfigMock) -> web.Application:
         i = int(request.match_info["i"])
         if not 0 <= i < cfg.n:
             raise web.HTTPNotFound()
-        demora = cfg.latencia_ms + rng_red.uniform(-cfg.jitter_ms, cfg.jitter_ms)
+        pedidos_por_sucursal[i] += 1
+        intento = pedidos_por_sucursal[i]
+        # Latencia y errores dependen solo de (semilla, sucursal, intento), no del orden de llegada:
+        # la misma semilla falla siempre en los mismos pedidos, con 1 o con 100 clientes a la vez.
+        rng = random.Random(f"red-{cfg.semilla}-{i}-{intento}")
+        demora = cfg.latencia_ms + rng.uniform(-cfg.jitter_ms, cfg.jitter_ms)
         await asyncio.sleep(max(demora, 0) / 1000)
-        if rng_red.random() < cfg.tasa_error:
+        if intento <= cfg.fallas_iniciales or rng.random() < cfg.tasa_error:
             raise web.HTTPServiceUnavailable(text="error simulado")
         return web.Response(body=zip_de(i), content_type="application/zip")
 
@@ -145,4 +154,57 @@ def crear_app(cfg: ConfigMock) -> web.Application:
     app.router.add_get("/salud", salud)
     app[CONFIG] = cfg
     app[CATALOGO] = catalogo
+    app[PEDIDOS] = pedidos_por_sucursal
     return app
+
+
+class ServidorEnHilo:
+    """Levanta el mock en un hilo propio, con su event loop, en un puerto libre.
+
+        with ServidorEnHilo(ConfigMock(n=50)) as url:
+            ...  # url = "http://127.0.0.1:<puerto>"
+
+    Lo usan los tests y los benchmarks: el cliente que se mide corre en otro hilo (o proceso)
+    y no comparte event loop con el servidor.
+    """
+
+    def __init__(self, cfg: ConfigMock, puerto: int = 0):
+        self.cfg = cfg
+        self.puerto = puerto
+        self.url = ""
+        self._listo = threading.Event()
+        self._error: BaseException | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._hilo = threading.Thread(target=self._correr, name="mock_server", daemon=True)
+
+    def pedidos_atendidos(self) -> int:
+        """Pedidos de sucursales recibidos hasta ahora (incluye los que respondieron error)."""
+        return sum(self._app[PEDIDOS].values())
+
+    def _correr(self) -> None:
+        loop = self._loop = asyncio.new_event_loop()
+        self._app = crear_app(self.cfg)
+        runner = web.AppRunner(self._app)
+        try:
+            loop.run_until_complete(runner.setup())
+            loop.run_until_complete(web.TCPSite(runner, "127.0.0.1", self.puerto).start())
+            self.url = f"http://127.0.0.1:{runner.addresses[0][1]}"
+        except BaseException as e:   # que el hilo principal se entere en vez de quedarse esperando
+            self._error = e
+            self._listo.set()
+            return
+        self._listo.set()
+        loop.run_forever()
+        loop.run_until_complete(runner.cleanup())
+        loop.close()
+
+    def __enter__(self) -> str:
+        self._hilo.start()
+        self._listo.wait()
+        if self._error is not None:
+            raise self._error
+        return self.url
+
+    def __exit__(self, *exc) -> None:
+        self._loop.call_soon_threadsafe(self._loop.stop)
+        self._hilo.join()

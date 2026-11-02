@@ -1,2 +1,182 @@
-"""Arma el pipeline: colas con maxsize, TaskGroup, centinelas, Event de apagado y contadores por etapa."""
-# TODO T8 / T10
+"""Pipeline concurrente (T8): colas acotadas, centinelas, TaskGroup y apagado ordenado.
+
+    productor ──cola_descargas──▶ N procesadores ──cola_resultados──▶ escritor único ──▶ SQLite
+    (colectores asyncio            (cada uno manda una empresa        (un hilo propio:
+     o listado del ZIP)             al ProcessPoolExecutor)            SQLite es bloqueante)
+
+- Contrapresión: las dos colas tienen `maxsize`. Si el escritor se atrasa, los procesadores
+  esperan para entregar, el productor espera para encolar y los colectores dejan de descargar.
+- Centinelas: el productor encola un FIN por procesador; cada procesador, al recibirlo, encola
+  un FIN para el escritor; el escritor termina cuando recibió los N.
+- Apagado ordenado: al activarse `parar` (Ctrl+C) el productor deja de producir y manda los FIN;
+  todo lo que ya estaba en curso se termina de procesar y guardar. Un segundo Ctrl+C corta.
+- Las unidades de trabajo son las mismas del modo secuencial (`trabajo.py`).
+"""
+import asyncio
+import logging
+import multiprocessing
+import signal
+import threading
+import time
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
+from pathlib import Path
+
+from canasta.config import DB_PATH, N_PROCESOS, TAM_COLA, TAM_LOTE, ConfigDescargas
+from canasta.db.conexion import conectar, init_db
+from canasta.models import FIN, Fuente, Reporte
+from canasta.pipeline.colectores import Colector, crear_sesion, descargar_todos, listar_mock
+from canasta.pipeline.escritor import Escritor
+from canasta.pipeline.parsers import listar_archivo
+from canasta.pipeline.trabajo import escribir_resultado, procesar_empresa
+from canasta.zona import Zona
+
+log = logging.getLogger(__name__)
+
+# En Windows, Ctrl+C llega como SIGINT; Ctrl+Break (y la señal que usan los tests) como SIGBREAK.
+_SENALES = tuple(s for s in (signal.SIGINT, getattr(signal, "SIGBREAK", None)) if s is not None)
+_TIMEOUT_ARRANQUE = 60   # segundos máximos para que arranquen todos los procesos del pool
+
+
+def _inicializar_proceso(listos: threading.Barrier) -> None:
+    """Inicializador de cada proceso del pool.
+
+    En Windows, Ctrl+C llega a todos los procesos de la consola, también a los del pool. Cada uno
+    ignora la señal (la interrupción la maneja solo el principal, que decide qué terminar) y después
+    espera en la barrera hasta que todos lo hicieron: un proceso que todavía no ignora la señal
+    moriría con el Ctrl+C y rompería el pool entero (BrokenProcessPool).
+    """
+    for s in _SENALES:
+        signal.signal(s, signal.SIG_IGN)
+    listos.wait()
+
+
+def _listo() -> None:
+    """Tarea vacía: cuando termina una, todos los procesos ya pasaron la barrera del inicializador."""
+
+
+async def _arrancar_pool(pool: ProcessPoolExecutor, procesos: int) -> None:
+    # El pool crea un proceso por cada tarea que no encuentra uno libre: N tareas -> N procesos.
+    loop = asyncio.get_running_loop()
+    await asyncio.gather(*(loop.run_in_executor(pool, _listo) for _ in range(procesos)))
+
+
+async def _producir(fuente: Fuente, cola: asyncio.Queue, consumidores: int, reporte: Reporte,
+                    cfg: ConfigDescargas, parar: asyncio.Event) -> None:
+    if fuente.tipo == "archivo":
+        for descarga in await asyncio.to_thread(listar_archivo, fuente.ubicacion):
+            if parar.is_set():
+                break
+            await cola.put(descarga)
+    else:
+        async with crear_sesion(cfg) as sesion:
+            pedidos = await listar_mock(sesion, fuente.ubicacion)
+            await descargar_todos(Colector(sesion, reporte, cfg), pedidos, cola.put, cfg.concurrencia, parar)
+    for _ in range(consumidores):
+        await cola.put(FIN)
+
+
+async def _procesar(entrada: asyncio.Queue, salida: asyncio.Queue, pool: ProcessPoolExecutor,
+                    zona: Zona | None, tam_lote: int) -> None:
+    loop = asyncio.get_running_loop()
+    while (descarga := await entrada.get()) is not FIN:
+        resultado = await loop.run_in_executor(pool, procesar_empresa, descarga, zona, tam_lote)
+        await salida.put(resultado)
+    await salida.put(FIN)
+
+
+def _cerrar(escritor: Escritor) -> None:
+    """Corre en el hilo del escritor: confirma lo pendiente (empresas completas) y cierra."""
+    try:
+        escritor.confirmar()
+    finally:
+        escritor.con.close()
+
+
+async def _escribir(entrada: asyncio.Queue, productores: int, escritor: Escritor,
+                    hilo: ThreadPoolExecutor, reporte: Reporte) -> None:
+    loop = asyncio.get_running_loop()
+    fines = 0
+    while fines < productores:
+        resultado = await entrada.get()
+        if resultado is FIN:
+            fines += 1
+            continue
+        reporte.sumar(resultado.reporte)
+        contador = await loop.run_in_executor(hilo, escribir_resultado, escritor, resultado)
+        reporte.etapa("escritura").update(contador)
+
+
+async def ejecutar_async(
+    fuente: Fuente,
+    db_path: Path = DB_PATH,
+    zona: Zona | None = None,
+    procesos: int = N_PROCESOS,
+    tam_lote: int = TAM_LOTE,
+    tam_cola: int = TAM_COLA,
+    descargas: ConfigDescargas = ConfigDescargas(),
+    parar: asyncio.Event | None = None,
+) -> Reporte:
+    """Ingesta concurrente. Deja en la base lo mismo que `secuencial.ejecutar` (RF-7.1)."""
+    parar = parar or asyncio.Event()
+    init_db(db_path)
+    reporte = Reporte()
+    loop = asyncio.get_running_loop()
+    t0 = time.perf_counter()
+    cola_descargas: asyncio.Queue = asyncio.Queue(maxsize=tam_cola)
+    cola_resultados: asyncio.Queue = asyncio.Queue(maxsize=tam_cola)
+    # Un solo hilo para SQLite: la conexión se crea, se usa y se cierra siempre en ese hilo.
+    hilo_escritor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="escritor")
+    listos = multiprocessing.get_context("spawn").Barrier(procesos, timeout=_TIMEOUT_ARRANQUE)
+    pool = ProcessPoolExecutor(max_workers=procesos, mp_context=multiprocessing.get_context("spawn"),
+                               initializer=_inicializar_proceso, initargs=(listos,))
+    escritor = None
+    try:
+        escritor = await loop.run_in_executor(hilo_escritor, lambda: Escritor(conectar(db_path)))
+        try:
+            await _arrancar_pool(pool, procesos)
+        except BrokenProcessPool:
+            if not parar.is_set():
+                raise
+            # Interrumpido mientras los procesos arrancaban: no se llegó a procesar nada.
+            log.warning("Interrupción durante el arranque: no se procesó nada.")
+            return reporte
+        async with asyncio.TaskGroup() as tg:
+            tg.create_task(_producir(fuente, cola_descargas, procesos, reporte, descargas, parar))
+            for _ in range(procesos):
+                tg.create_task(_procesar(cola_descargas, cola_resultados, pool, zona, tam_lote))
+            tg.create_task(_escribir(cola_resultados, procesos, escritor, hilo_escritor, reporte))
+    except* RuntimeError as grupo:
+        raise grupo.exceptions[0] from None   # p. ej. el índice no responde: mensaje claro, sin traza de grupo
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+        if escritor is not None:
+            await loop.run_in_executor(hilo_escritor, _cerrar, escritor)
+        hilo_escritor.shutdown(wait=True)
+        reporte.interrumpido = parar.is_set()
+        reporte.segundos = round(time.perf_counter() - t0, 2)
+    return reporte
+
+
+def ejecutar(fuente: Fuente, db_path: Path = DB_PATH, zona: Zona | None = None, **opciones) -> Reporte:
+    """Punto de entrada sincrónico: corre el pipeline y convierte Ctrl+C en un apagado ordenado."""
+
+    async def principal() -> Reporte:
+        parar = asyncio.Event()
+        loop = asyncio.get_running_loop()
+
+        def al_interrumpir(signum, frame) -> None:
+            if parar.is_set():
+                raise KeyboardInterrupt   # segunda vez: cortar ya
+            log.warning("Interrupción recibida: termino lo que está en curso y cierro "
+                        "(Ctrl+C otra vez para cortar sin esperar).")
+            loop.call_soon_threadsafe(parar.set)
+
+        anteriores = {s: signal.signal(s, al_interrumpir) for s in _SENALES}
+        try:
+            return await ejecutar_async(fuente, db_path, zona, parar=parar, **opciones)
+        finally:
+            for s, manejador in anteriores.items():
+                signal.signal(s, manejador)
+
+    return asyncio.run(principal())

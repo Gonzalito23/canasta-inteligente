@@ -18,8 +18,9 @@ pip install -e ".[dev]"
 
 ```bash
 python -m canasta initdb                     # crea el esquema SQLite
-python -m canasta ingesta --fuente mock      # pipeline concurrente
-python -m canasta ingesta --secuencial       # línea base (Mar del Plata + Batán, radio 20 km)
+python -m canasta ingesta                    # pipeline concurrente sobre el ZIP de SEPA (Mar del Plata + Batán)
+python -m canasta ingesta --secuencial       # línea base, mismo resultado
+python -m canasta ingesta --fuente mock      # descarga concurrente desde el mock (levantarlo antes)
 python -m canasta ingesta --secuencial --radio-km 0   # todo el país
 python -m canasta resumen                    # qué hay en la base
 python -m canasta buscar leche entera --detalle   # comparar precios entre cadenas

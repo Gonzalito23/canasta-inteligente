@@ -2,7 +2,8 @@
 import argparse
 from pathlib import Path
 
-from canasta.config import CENTRO, DATA_DIR, DB_PATH, RADIO_KM
+from canasta.config import CENTRO, DATA_DIR, DB_PATH, MOCK_URL, N_PROCESOS, RADIO_KM, ConfigDescargas
+from canasta.models import Fuente
 from canasta.zona import Zona
 
 
@@ -18,12 +19,21 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("initdb", help="crear el esquema SQLite")
 
-    p_ing = sub.add_parser("ingesta", help="leer, normalizar y guardar precios")
+    d = ConfigDescargas()
+    p_ing = sub.add_parser("ingesta", help="leer o descargar, normalizar y guardar precios")
+    p_ing.add_argument("--fuente", choices=["archivo", "mock"], default="archivo",
+                       help="archivo: ZIP diario de SEPA en disco; mock: servidor de prueba")
     p_ing.add_argument("--archivo", type=Path, help="ZIP diario de SEPA (por defecto, el más reciente de data/raw)")
+    p_ing.add_argument("--url", default=MOCK_URL, help="URL base del servidor mock")
     p_ing.add_argument("--centro", default=f"{CENTRO[0]},{CENTRO[1]}", help="lat,lon del centro de la zona")
     p_ing.add_argument("--radio-km", type=float, default=RADIO_KM, help="radio de la zona; 0 = todo el país")
-    p_ing.add_argument("--limite", type=int, help="cortar tras N filas en zona")
     p_ing.add_argument("--secuencial", action="store_true", help="línea base sin concurrencia")
+    p_ing.add_argument("--procesos", type=int, default=N_PROCESOS, help="procesos para parsear y normalizar")
+    p_ing.add_argument("--concurrencia", type=int, default=d.concurrencia, help="descargas simultáneas")
+    p_ing.add_argument("--max-por-dominio", type=int, default=d.max_por_dominio, help="tope de pedidos simultáneos por dominio")
+    p_ing.add_argument("--reintentos", type=int, default=d.reintentos)
+    p_ing.add_argument("--timeout", type=float, default=d.timeout, help="segundos por pedido")
+    p_ing.add_argument("--limite", type=int, help="cortar tras N filas en zona (solo con --secuencial)")
 
     sub.add_parser("resumen", help="qué hay cargado en la base")
 
@@ -43,19 +53,7 @@ def main(argv: list[str] | None = None) -> None:
         init_db(args.db)
         print("Base creada.")
     elif args.comando == "ingesta":
-        if not args.secuencial:
-            raise SystemExit("El modo concurrente todavía no está implementado (T8); usá --secuencial.")
-        from canasta.pipeline import secuencial
-        archivo = args.archivo or _zip_mas_reciente()
-        if archivo is None:
-            raise SystemExit("No hay ZIP de SEPA en data/raw; pasá --archivo.")
-        zona = None
-        if args.radio_km > 0:
-            lat, lon = (float(x) for x in args.centro.split(","))
-            zona = Zona(centro=(lat, lon), radio_km=args.radio_km)
-        reporte = secuencial.ejecutar(archivo, args.db, zona, args.limite)
-        _imprimir_reporte(reporte)
-        print("conteo OK" if secuencial.verificar_conteo(reporte) else "¡ERROR: se perdieron filas!")
+        _ingesta(args)
     elif args.comando in ("resumen", "buscar"):
         if not args.db.exists():
             raise SystemExit(f"No existe {args.db}; corré primero: python -m canasta ingesta --secuencial")
@@ -71,15 +69,61 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(f"'{args.comando}' todavía no está implementado")
 
 
+def _ingesta(args) -> None:
+    from canasta.pipeline import coordinador, secuencial
+    from canasta.pipeline.trabajo import verificar_conteo
+
+    if args.limite is not None and not args.secuencial:
+        raise SystemExit("--limite solo funciona con --secuencial: en el modo concurrente las empresas "
+                         "se procesan a la vez y el corte no sería reproducible.")
+    if args.fuente == "archivo":
+        archivo = args.archivo or _zip_mas_reciente()
+        if archivo is None:
+            raise SystemExit("No hay ZIP de SEPA en data/raw; pasá --archivo o usá --fuente mock.")
+        fuente = Fuente.archivo(archivo)
+    else:
+        fuente = Fuente.mock(args.url)
+    zona = None
+    if args.radio_km > 0:
+        lat, lon = (float(x) for x in args.centro.split(","))
+        zona = Zona(centro=(lat, lon), radio_km=args.radio_km)
+    cfg = ConfigDescargas(concurrencia=args.concurrencia, max_por_dominio=args.max_por_dominio,
+                          reintentos=args.reintentos, timeout=args.timeout)
+    try:
+        if args.secuencial:
+            reporte = secuencial.ejecutar(fuente, args.db, zona, args.limite, descargas=cfg)
+        else:
+            reporte = coordinador.ejecutar(fuente, args.db, zona, procesos=args.procesos, descargas=cfg)
+    except RuntimeError as e:
+        raise SystemExit(str(e)) from None
+    modo = "secuencial" if args.secuencial else f"concurrente, {args.procesos} procesos"
+    print(f"Ingesta {modo} desde {fuente.tipo}: {fuente.ubicacion}\n")
+    _imprimir_reporte(reporte)
+    if reporte.fallidos:
+        print(f"\n{len(reporte.fallidos)} descargas fallidas:")
+        for f in reporte.fallidos[:5]:
+            print(f"    {f.url}  ({f.motivo}, {f.intentos} intentos)")
+        if len(reporte.fallidos) > 5:
+            print(f"    ... y {len(reporte.fallidos) - 5} más")
+    if reporte.interrumpido:
+        print("\nIngesta interrumpida: se guardó completo todo lo que estaba en curso.")
+    print("conteo OK" if verificar_conteo(reporte) else "¡ERROR: se perdieron filas!")
+
+
 def _miles(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
 def _imprimir_reporte(reporte) -> None:
+    from canasta.pipeline.trabajo import ETAPAS
+
     print(f"{'Etapa':<14} {'Entradas':>12} {'Salidas':>12} {'Descartes':>12}  Detalle")
-    for nombre, c in reporte.etapas.items():
+    for nombre in sorted(reporte.etapas, key=lambda e: ETAPAS.index(e) if e in ETAPAS else len(ETAPAS)):
+        c = reporte.etapas[nombre]
         motivos = {k.removeprefix("descarte_"): v for k, v in c.items() if k.startswith("descarte_") and v}
         detalle = ", ".join(f"{m}: {_miles(v)}" for m, v in sorted(motivos.items()))
+        if c["reintentos"]:
+            detalle = f"{detalle}  (reintentos: {_miles(c['reintentos'])})".lstrip()
         print(f"{nombre:<14} {_miles(c['entradas']):>12} {_miles(c['salidas']):>12} "
               f"{_miles(sum(motivos.values())):>12}  {detalle}")
     print(f"Tiempo: {reporte.segundos:.1f} s".replace(".", ","))

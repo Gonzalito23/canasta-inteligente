@@ -66,7 +66,7 @@ Todo código nuevo o modificado debe cumplir estos requisitos. Prioridad: **I** 
 | RF-7.1 | Ofrecer un modo secuencial (línea base) y un modo concurrente que, con la misma entrada, dejan la misma base. | I |
 | RF-7.2 | Llevar contadores por etapa y mostrarlos al terminar, con la verificación `entradas = salidas + descartes`. | I |
 | RF-7.3 | Ante Ctrl+C: dejar de producir, drenar las colas, cerrar el pool y la base y salir sin procesos colgados ni base corrupta. | I |
-| RF-7.4 | Opción `--limite` para procesar solo N filas y `--db` para usar otra base. | I |
+| RF-7.4 | Opción `--limite` para procesar solo N filas (solo en modo secuencial: en el concurrente el corte no sería reproducible) y `--db` para usar otra base. | I |
 
 ### RF-8 Lista de compras y optimizador
 
@@ -131,9 +131,9 @@ Todo código nuevo o modificado debe cumplir estos requisitos. Prioridad: **I** 
 
 | ID | Requisito |
 |---|---|
-| RNF-2.1 | Las tareas de E/S (descargas) usan asyncio + aiohttp con un `Semaphore` por dominio. Las de CPU (parseo pesado, normalización, matching y optimizador) usan `ProcessPoolExecutor`, llamado desde asyncio con `run_in_executor`. Los hilos solo se usan como alternativa comparada en los benchmarks. |
+| RNF-2.1 | Las tareas de E/S (descargas) usan asyncio + aiohttp con un `Semaphore` por dominio. Las de CPU (parseo pesado, normalización, matching y optimizador) usan `ProcessPoolExecutor`, llamado desde asyncio con `run_in_executor`. Los hilos solo se usan como alternativa comparada en los benchmarks, con una excepción: el escritor corre en un único hilo propio porque `sqlite3` es bloqueante y no debe frenar el event loop. |
 | RNF-2.2 | Las etapas se unen con colas con `maxsize` (contrapresión). Cada etapa propaga el centinela al terminar, y la finalización usa `Event` y `TaskGroup`. |
-| RNF-2.3 | SQLite tiene un único escritor, que consume una cola; la base está en modo WAL con `synchronous=NORMAL`. |
+| RNF-2.3 | SQLite tiene un único escritor, que consume una cola; la base está en modo WAL con `synchronous=NORMAL`. El escritor agrupa empresas completas en cada transacción (commit cada `FILAS_POR_TRANSACCION` filas): ninguna empresa queda guardada a medias. |
 | RNF-2.4 | Las funciones que se envían a procesos son picklables y reciben datos livianos (lotes de dataclasses o tuplas), nunca conexiones ni objetos grandes. |
 | RNF-2.5 | Los resultados son deterministas: misma salida con 1 o N workers, verificada con el hash del resultado. |
 | RNF-2.6 | Todo punto de entrada que use multiprocessing tiene el guard `if __name__ == "__main__":` (Windows usa `spawn`). |

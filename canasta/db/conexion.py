@@ -20,5 +20,14 @@ def init_db(path: Path = DB_PATH) -> None:
     con = conectar(path)
     try:
         con.executescript(SCHEMA.read_text(encoding="utf-8"))
+        _migrar(con)
     finally:
         con.close()
+
+
+def _migrar(con: sqlite3.Connection) -> None:
+    """Lleva una base creada con un esquema anterior al actual sin perder datos."""
+    columnas = {fila[1] for fila in con.execute("PRAGMA table_info(producto)")}
+    if "origen" not in columnas:
+        con.execute("ALTER TABLE producto ADD COLUMN origen TEXT")
+        con.commit()

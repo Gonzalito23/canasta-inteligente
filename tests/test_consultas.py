@@ -2,13 +2,14 @@ import pytest
 
 from canasta import consultas
 from canasta.db.conexion import conectar
+from canasta.models import Fuente
 from canasta.pipeline import secuencial
 
 
 @pytest.fixture
 def con(sepa_zip, tmp_path):
     db = tmp_path / "t.db"
-    secuencial.ejecutar(sepa_zip, db, zona=None)
+    secuencial.ejecutar(Fuente.archivo(sepa_zip), db, zona=None)
     c = conectar(db)
     yield c
     c.close()
