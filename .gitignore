@@ -11,3 +11,7 @@ data/snapshots/*
 *.db-shm
 benchmarks/resultados/*
 !benchmarks/resultados/.gitkeep
+
+# Archivos temporales de Word/LibreOffice
+.~lock.*#
+~$*

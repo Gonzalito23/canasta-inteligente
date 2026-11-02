@@ -73,7 +73,7 @@ Terminal 2:
 
 ```
 curl.exe http://127.0.0.1:8080/indice
-curl.exe -o sucursal0.zip http://127.0.0.1:8080/sucursal/0.zip
+curl.exe -o data\sucursal0.zip http://127.0.0.1:8080/sucursal/0.zip
 ```
 
 Cada descarga tarda ~200 ms. Con `--tasa-error 0.5` la mitad de los pedidos responde 503;
