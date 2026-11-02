@@ -19,8 +19,9 @@ from pathlib import Path
 
 from aiohttp import web
 
+from canasta.config import CENTRO
+
 CADENAS = ["Toledo", "Supermercados DIA", "Disco", "Cooperativa Obrera", "Carrefour", "Vea", "Coto", "ChangoMas"]
-CENTRO = (-38.0055, -57.5426)
 
 ENC_COMERCIO = ("id_comercio|id_bandera|comercio_cuit|comercio_razon_social|comercio_bandera_nombre|"
                 "comercio_bandera_url|comercio_ultima_actualizacion|comercio_version_sepa")

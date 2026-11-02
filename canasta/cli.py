@@ -53,10 +53,9 @@ def main(argv: list[str] | None = None) -> None:
         if args.radio_km > 0:
             lat, lon = (float(x) for x in args.centro.split(","))
             zona = Zona(centro=(lat, lon), radio_km=args.radio_km)
-        c = secuencial.ejecutar(archivo, args.db, zona, args.limite)
-        for k in sorted(c):
-            print(f"{k:>28}: {c[k]}")
-        print("conteo OK" if secuencial.verificar_conteo(c) else "¡ERROR: se perdieron filas!")
+        reporte = secuencial.ejecutar(archivo, args.db, zona, args.limite)
+        _imprimir_reporte(reporte)
+        print("conteo OK" if secuencial.verificar_conteo(reporte) else "¡ERROR: se perdieron filas!")
     elif args.comando in ("resumen", "buscar"):
         if not args.db.exists():
             raise SystemExit(f"No existe {args.db}; corré primero: python -m canasta ingesta --secuencial")
@@ -70,6 +69,20 @@ def main(argv: list[str] | None = None) -> None:
         con.close()
     else:
         raise SystemExit(f"'{args.comando}' todavía no está implementado")
+
+
+def _miles(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+def _imprimir_reporte(reporte) -> None:
+    print(f"{'Etapa':<14} {'Entradas':>12} {'Salidas':>12} {'Descartes':>12}  Detalle")
+    for nombre, c in reporte.etapas.items():
+        motivos = {k.removeprefix("descarte_"): v for k, v in c.items() if k.startswith("descarte_") and v}
+        detalle = ", ".join(f"{m}: {_miles(v)}" for m, v in sorted(motivos.items()))
+        print(f"{nombre:<14} {_miles(c['entradas']):>12} {_miles(c['salidas']):>12} "
+              f"{_miles(sum(motivos.values())):>12}  {detalle}")
+    print(f"Tiempo: {reporte.segundos:.1f} s".replace(".", ","))
 
 
 def _pesos(x: float) -> str:

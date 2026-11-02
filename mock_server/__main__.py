@@ -4,6 +4,7 @@ from pathlib import Path
 
 from aiohttp import web
 
+from canasta.config import DB_PATH
 from mock_server.app import CATALOGO, ConfigMock, crear_app
 
 
@@ -16,7 +17,7 @@ def main() -> None:
     p.add_argument("--tasa-error", type=float, default=0.0, help="probabilidad de 503, entre 0 y 1")
     p.add_argument("--productos", type=int, default=2000)
     p.add_argument("--semilla", type=int, default=42)
-    p.add_argument("--db", type=Path, default=Path("data/canasta.db"), help="catálogo real; si no existe, sintético")
+    p.add_argument("--db", type=Path, default=DB_PATH, help="catálogo real; si no existe, sintético")
     a = p.parse_args()
     cfg = ConfigMock(n=a.n, latencia_ms=a.latencia_ms, jitter_ms=a.jitter_ms, tasa_error=a.tasa_error,
                      productos=a.productos, semilla=a.semilla, db=a.db, precalentar=True)

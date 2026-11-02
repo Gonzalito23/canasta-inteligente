@@ -20,6 +20,8 @@ Muestra: `data/raw/sepa_miercoles.zip` (precios del 28/10/2026, 322 MB comprimid
 ### comercio.csv
 `id_comercio | id_bandera | comercio_cuit | comercio_razon_social | comercio_bandera_nombre | comercio_bandera_url | comercio_ultima_actualizacion | comercio_version_sepa`
 
+Ojo: Comodín (comercio 6, Jujuy) tiene saltos de línea dentro de campos de `sucursales.csv`: 111 líneas quedan con columnas de menos y se descartan con motivo `columnas`. Ninguna es de Mar del Plata.
+
 Ojo: hay campos con espacios de relleno (`"Sup. Unicoop        "`) → `strip()`.
 Algunas empresas tienen fecha de actualización vieja (Unicoop: 2025-06-11) → filtrar por antigüedad.
 

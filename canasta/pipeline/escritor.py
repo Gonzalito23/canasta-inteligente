@@ -1,7 +1,8 @@
 """Etapa 4: escritor único. Es el único que toca SQLite; hace UPSERT para que reejecutar no duplique."""
 import sqlite3
+from collections import Counter
 
-from canasta.models import Comercio, FilaNormalizada
+from canasta.models import Comercio, FilaNormalizada, contador_etapa
 
 _SQL_COMERCIO = """
 INSERT INTO comercio (id, cadena, nombre, direccion, localidad, provincia, lat, lon)
@@ -38,7 +39,8 @@ class Escritor:
         ])
         self.con.commit()
 
-    def guardar_lote(self, lote: list[FilaNormalizada]) -> int:
+    def guardar_lote(self, lote: list[FilaNormalizada]) -> Counter:
+        """Guarda un lote y devuelve el contador de la etapa "escritura"."""
         precios = []
         for f in lote:
             pid = self._ids.get(f.codigo)
@@ -51,4 +53,4 @@ class Escritor:
             precios.append((pid, f.comercio_id, f.precio_lista, f.precio_promo, f.fecha))
         self.con.executemany(_SQL_PRECIO, precios)
         self.con.commit()
-        return len(precios)
+        return contador_etapa(entradas=len(lote), salidas=len(precios))

@@ -11,7 +11,7 @@ from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
-from canasta.models import Comercio, FilaPrecio
+from canasta.models import Comercio, FilaPrecio, Reporte
 from canasta.zona import Zona
 
 SEP = "|"
@@ -28,27 +28,41 @@ def iter_zips_internos(zip_path: Path) -> Iterator[tuple[str, str, bytes]]:
             yield fecha, nombre, externo.read(info)
 
 
-def _leer_csv(zf: zipfile.ZipFile, nombre: str, contadores: Counter | None = None) -> Iterator[dict[str, str]]:
-    """Lee un CSV de SEPA en streaming. Descarta el pie ('Última actualización...') y filas rotas."""
+def _leer_csv(zf: zipfile.ZipFile, nombre: str, contador: Counter | None = None) -> Iterator[dict[str, str]]:
+    """Lee un CSV de SEPA en streaming. Las líneas vacías y el pie ('Última actualización...') no son datos.
+
+    Con `contador`, cada línea de datos suma una entrada y las filas rotas se descartan con motivo
+    `columnas`; las filas válidas las cuenta el que las consume (salida u otro descarte).
+    """
     with zf.open(nombre) as fh:
         texto = io.TextIOWrapper(fh, encoding="utf-8-sig", errors="replace", newline="")
         encabezado = texto.readline().rstrip("\r\n").split(SEP)
         n = len(encabezado)
         for linea in texto:
+            if not linea.strip(" \r\n\x00") or _PIE.match(linea):
+                continue
+            if contador is not None:
+                contador["entradas"] += 1
             campos = linea.rstrip("\r\n").split(SEP)
             if len(campos) != n:
-                if contadores is not None and linea.strip(" \r\n\x00") and not _PIE.match(linea):
-                    contadores["descartada_columnas"] += 1
+                if contador is not None:
+                    contador["descarte_columnas"] += 1
                 continue
             yield dict(zip(encabezado, campos))
 
 
 def parsear_empresa(
-    fecha: str, datos: bytes, zona: Zona | None, contadores: Counter
+    fecha: str, datos: bytes, zona: Zona | None, reporte: Reporte
 ) -> tuple[list[Comercio], Iterator[FilaPrecio]]:
-    """Devuelve las sucursales dentro de la zona (None = todas) y un iterador de filas de precio."""
+    """Devuelve las sucursales dentro de la zona (None = todas) y un iterador de filas de precio.
+
+    Cuenta en `reporte` las etapas "archivos" (un ZIP de empresa), "sucursales" y "lectura"
+    (filas de productos). Si la empresa no tiene sucursales en la zona, no lee sus productos (RF-3.4).
+    """
+    archivos = reporte.etapa("archivos")
+    archivos["entradas"] += 1
     if not datos:
-        contadores["zip_vacio"] += 1
+        archivos["descarte_vacio"] += 1
         return [], iter(())
     zf = zipfile.ZipFile(io.BytesIO(datos))
 
@@ -57,12 +71,15 @@ def parsear_empresa(
         for r in _leer_csv(zf, "comercio.csv")
     }
 
+    sucursales = reporte.etapa("sucursales")
     comercios: list[Comercio] = []
-    for r in _leer_csv(zf, "sucursales.csv"):
+    for r in _leer_csv(zf, "sucursales.csv", sucursales):
         lat, lon = _a_float(r["sucursales_latitud"]), _a_float(r["sucursales_longitud"])
         localidad = r["sucursales_localidad"].strip()
         if zona and not zona.contiene(lat, lon, localidad):
+            sucursales["descarte_fuera_de_zona"] += 1
             continue
+        sucursales["salidas"] += 1
         comercios.append(Comercio(
             id=f'{r["id_comercio"]}-{r["id_bandera"]}-{r["id_sucursal"]}',
             cadena=banderas.get((r["id_comercio"], r["id_bandera"]), ""),
@@ -74,14 +91,19 @@ def parsear_empresa(
             lon=lon,
         ))
     ids_validos = {c.id for c in comercios}
+    if not comercios:
+        archivos["descarte_sin_sucursales_en_zona"] += 1
+        return [], iter(())
+    archivos["salidas"] += 1
+    lectura = reporte.etapa("lectura")
 
     def filas() -> Iterator[FilaPrecio]:
-        for r in _leer_csv(zf, "productos.csv", contadores):
-            contadores["filas_leidas"] += 1
+        for r in _leer_csv(zf, "productos.csv", lectura):
             comercio_id = f'{r["id_comercio"]}-{r["id_bandera"]}-{r["id_sucursal"]}'
             if comercio_id not in ids_validos:
-                contadores["fuera_de_zona"] += 1
+                lectura["descarte_fuera_de_zona"] += 1
                 continue
+            lectura["salidas"] += 1
             yield FilaPrecio(
                 comercio_id=comercio_id,
                 id_comercio=r["id_comercio"],

@@ -1,10 +1,10 @@
 import asyncio
 import time
-from collections import Counter
 
 import aiohttp
 from aiohttp.test_utils import TestServer
 
+from canasta.models import Reporte, total_descartes
 from canasta.pipeline.normalizacion import normalizar_lote
 from canasta.pipeline.parsers import parsear_empresa
 from canasta.zona import Zona
@@ -27,12 +27,12 @@ async def test_indice_y_descarga_parseable():
     finally:
         await srv.close()
 
-    c = Counter()
-    comercios, filas = parsear_empresa(indice["fecha"], datos, Zona(), c)
+    reporte = Reporte()
+    comercios, filas = parsear_empresa(indice["fecha"], datos, Zona(), reporte)
     assert len(comercios) == 1                        # la sucursal mock cae dentro de Mar del Plata
-    normalizadas, descartes = normalizar_lote(list(filas))
+    normalizadas, c_norm = normalizar_lote(list(filas))
     assert 30 < len(normalizadas) <= 50              # ~10 % de faltantes
-    assert not descartes and c["descartada_columnas"] == 0
+    assert total_descartes(c_norm) == 0 and total_descartes(reporte.etapa("lectura")) == 0
     assert all(f.unidad in {"kg", "l"} for f in normalizadas)
 
 

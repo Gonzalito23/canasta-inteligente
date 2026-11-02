@@ -5,7 +5,7 @@ Funciones a nivel de módulo y sin estado: deben ser picklables para ProcessPool
 import re
 from collections import Counter
 
-from canasta.models import FilaNormalizada, FilaPrecio
+from canasta.models import FilaNormalizada, FilaPrecio, contador_etapa
 
 # alias (en minúscula, sin puntos ni espacios) -> (unidad base, factor)
 _ALIAS: dict[str, tuple[str, float]] = {}
@@ -84,16 +84,18 @@ def normalizar_fila(f: FilaPrecio) -> FilaNormalizada | str:
 
 
 def normalizar_lote(lote: list[FilaPrecio]) -> tuple[list[FilaNormalizada], Counter]:
-    """Unidad de trabajo para el pool de procesos: un lote entra, resultados y descartes salen."""
+    """Unidad de trabajo para el pool de procesos: un lote entra; salen las filas normalizadas
+    y el contador de la etapa (entradas, salidas, descarte_<motivo>)."""
     salida: list[FilaNormalizada] = []
-    descartes: Counter = Counter()
+    contador = contador_etapa(entradas=len(lote))
     for f in lote:
         r = normalizar_fila(f)
         if isinstance(r, str):
-            descartes[r] += 1
+            contador[f"descarte_{r}"] += 1
         else:
             salida.append(r)
-    return salida, descartes
+    contador["salidas"] = len(salida)
+    return salida, contador
 
 
 def _a_float(s: str) -> float | None:
