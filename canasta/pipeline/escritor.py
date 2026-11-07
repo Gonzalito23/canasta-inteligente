@@ -6,6 +6,7 @@ Cada commit obliga a sincronizar el disco, y en un disco rígido eso cuesta del 
 segundo: con un commit por lote o por empresa, el escritor único pasaba a ser el cuello de botella.
 Una transacción solo contiene empresas completas, así que ninguna queda guardada a medias.
 """
+import logging
 import sqlite3
 from collections import Counter
 from collections.abc import Iterator
@@ -13,6 +14,8 @@ from contextlib import contextmanager
 
 from canasta.config import FILAS_POR_TRANSACCION
 from canasta.models import Comercio, FilaNormalizada, contador_etapa
+
+log = logging.getLogger(__name__)
 
 _SQL_COMERCIO = """
 INSERT INTO comercio (id, cadena, nombre, direccion, localidad, provincia, lat, lon)
@@ -68,6 +71,7 @@ class Escritor:
         Quien termina de escribir llama a `confirmar()` antes de cerrar la conexión."""
         if forzar or self._sin_confirmar >= self.filas_por_transaccion:
             self.con.commit()
+            log.debug("Commit de %d filas", self._sin_confirmar)
             self._sin_confirmar = 0
 
     def guardar_comercios(self, comercios: list[Comercio]) -> None:

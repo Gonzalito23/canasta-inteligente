@@ -196,6 +196,7 @@ Todo código nuevo o modificado debe cumplir estos requisitos. Prioridad: **I** 
 | RNF-9.3 | No se agregan dependencias nuevas sin justificarlas; toda dependencia se declara en `pyproject.toml`. |
 | RNF-9.4 | Commits chicos, con mensaje en español, que dejan la suite de tests en verde. |
 | RNF-9.5 | Se usa `logging` con nivel configurable, y cada etapa registra su inicio, su fin y sus contadores. |
+| RNF-9.6 | `docs/funciones.pdf` explica en lenguaje sencillo todas las funciones y clases del sistema. Toda función o clase que se agrega, cambia de nombre o se elimina se refleja en `docs/funciones.toml` (los términos técnicos van entre llaves, `{término}`, y se definen en su diccionario) y el PDF se regenera con `python docs/generar_funciones.py`, en el mismo commit. `tests/test_documentacion.py` falla si falta alguna explicación o si el PDF quedó desactualizado. |
 
 ### RNF-10 Datos y legalidad
 

@@ -26,6 +26,9 @@ REINTENTOS = 3                    # reintentos después del primer intento
 BACKOFF_BASE = 0.5                # segundos; la espera se duplica en cada reintento
 TIMEOUT_HTTP = 10                 # segundos por pedido
 
+# Logging (RNF-9.5): DEBUG, INFO, WARNING o ERROR. La CLI lo cambia con --log.
+NIVEL_LOG = os.environ.get("CANASTA_LOG", "WARNING")
+
 
 @dataclass(frozen=True)
 class ConfigDescargas:

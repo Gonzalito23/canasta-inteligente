@@ -43,6 +43,7 @@ async def listar_mock(sesion: aiohttp.ClientSession, base_url: str) -> list[Pedi
             f"No se pudo leer el índice de {base_url} ({e.__class__.__name__}). "
             "¿Está corriendo el servidor? Levantalo con: python -m mock_server"
         ) from e
+    log.info("Índice de %s: %d sucursales", base_url, len(indice["endpoints"]))
     return [Pedido(url=f"{base_url}{ruta}", fecha=indice["fecha"], nombre=ruta.rsplit("/", 1)[-1])
             for ruta in indice["endpoints"]]
 

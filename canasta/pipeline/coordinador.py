@@ -28,7 +28,7 @@ from canasta.models import FIN, Fuente, Reporte
 from canasta.pipeline.colectores import Colector, crear_sesion, descargar_todos, listar_mock
 from canasta.pipeline.escritor import Escritor
 from canasta.pipeline.parsers import listar_archivo
-from canasta.pipeline.trabajo import escribir_resultado, procesar_empresa
+from canasta.pipeline.trabajo import escribir_resultado, procesar_empresa, registrar_reporte
 from canasta.zona import Zona
 
 log = logging.getLogger(__name__)
@@ -63,6 +63,7 @@ async def _arrancar_pool(pool: ProcessPoolExecutor, procesos: int) -> None:
 
 async def _producir(fuente: Fuente, cola: asyncio.Queue, consumidores: int, reporte: Reporte,
                     cfg: ConfigDescargas, parar: asyncio.Event) -> None:
+    log.info("Productor: inicio (%s %s)", fuente.tipo, fuente.ubicacion)
     if fuente.tipo == "archivo":
         for descarga in await asyncio.to_thread(listar_archivo, fuente.ubicacion):
             if parar.is_set():
@@ -74,15 +75,19 @@ async def _producir(fuente: Fuente, cola: asyncio.Queue, consumidores: int, repo
             await descargar_todos(Colector(sesion, reporte, cfg), pedidos, cola.put, cfg.concurrencia, parar)
     for _ in range(consumidores):
         await cola.put(FIN)
+    log.info("Productor: fin%s", " (interrumpido)" if parar.is_set() else "")
 
 
 async def _procesar(entrada: asyncio.Queue, salida: asyncio.Queue, pool: ProcessPoolExecutor,
                     zona: Zona | None, tam_lote: int) -> None:
     loop = asyncio.get_running_loop()
+    empresas = 0
     while (descarga := await entrada.get()) is not FIN:
         resultado = await loop.run_in_executor(pool, procesar_empresa, descarga, zona, tam_lote)
         await salida.put(resultado)
+        empresas += 1
     await salida.put(FIN)
+    log.debug("Procesador: fin, %d empresas", empresas)
 
 
 def _cerrar(escritor: Escritor) -> None:
@@ -96,6 +101,7 @@ def _cerrar(escritor: Escritor) -> None:
 async def _escribir(entrada: asyncio.Queue, productores: int, escritor: Escritor,
                     hilo: ThreadPoolExecutor, reporte: Reporte) -> None:
     loop = asyncio.get_running_loop()
+    log.info("Escritor: inicio")
     fines = 0
     while fines < productores:
         resultado = await entrada.get()
@@ -105,6 +111,7 @@ async def _escribir(entrada: asyncio.Queue, productores: int, escritor: Escritor
         reporte.sumar(resultado.reporte)
         contador = await loop.run_in_executor(hilo, escribir_resultado, escritor, resultado)
         reporte.etapa("escritura").update(contador)
+    log.info("Escritor: fin, %d filas", reporte.etapa("escritura")["salidas"])
 
 
 async def ejecutar_async(
@@ -122,6 +129,7 @@ async def ejecutar_async(
     init_db(db_path)
     reporte = Reporte()
     loop = asyncio.get_running_loop()
+    log.info("Ingesta concurrente: inicio, %d procesos", procesos)
     t0 = time.perf_counter()
     cola_descargas: asyncio.Queue = asyncio.Queue(maxsize=tam_cola)
     cola_resultados: asyncio.Queue = asyncio.Queue(maxsize=tam_cola)
@@ -155,6 +163,7 @@ async def ejecutar_async(
         hilo_escritor.shutdown(wait=True)
         reporte.interrumpido = parar.is_set()
         reporte.segundos = round(time.perf_counter() - t0, 2)
+    registrar_reporte(reporte, "concurrente")
     return reporte
 
 

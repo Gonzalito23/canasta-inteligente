@@ -3,6 +3,7 @@
 Es la referencia contra la que se miden las versiones concurrentes (T5). Usa las mismas
 unidades de trabajo que `coordinador.py` (RNF-1.3): solo cambia que nada se superpone.
 """
+import logging
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -13,8 +14,10 @@ from canasta.models import Descarga, Fuente, Reporte
 from canasta.pipeline.colectores import descargar_en_serie
 from canasta.pipeline.escritor import Escritor
 from canasta.pipeline.parsers import listar_archivo
-from canasta.pipeline.trabajo import escribir_resultado, procesar_empresa
+from canasta.pipeline.trabajo import escribir_resultado, procesar_empresa, registrar_reporte
 from canasta.zona import Zona
+
+log = logging.getLogger(__name__)
 
 
 def _descargas(fuente: Fuente, reporte: Reporte, cfg: ConfigDescargas) -> Iterator[Descarga]:
@@ -36,6 +39,7 @@ def ejecutar(
     con = conectar(db_path)
     escritor = Escritor(con)
     reporte = Reporte()
+    log.info("Ingesta secuencial: inicio, fuente %s %s", fuente.tipo, fuente.ubicacion)
     t0 = time.perf_counter()
     try:
         for descarga in _descargas(fuente, reporte, descargas):
@@ -50,4 +54,5 @@ def ejecutar(
         escritor.confirmar()        # lo pendiente son siempre empresas completas
         reporte.segundos = round(time.perf_counter() - t0, 2)
         con.close()
+    registrar_reporte(reporte, "secuencial")
     return reporte

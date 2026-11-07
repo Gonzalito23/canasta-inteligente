@@ -105,6 +105,8 @@ def test_ctrl_c_real_en_la_cli(tmp_path):
             [sys.executable, "-m", "canasta", "--db", str(db), "ingesta", "--fuente", "mock", "--url", url,
              "--procesos", "2", "--concurrencia", "2"],
             cwd=RAIZ, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+            # Sin esto, con la salida redirigida el hijo escribe en la codificación de Windows (cp1252).
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
             creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
         )
         # Se interrumpe cuando ya está descargando (el manejador de la señal ya está instalado),

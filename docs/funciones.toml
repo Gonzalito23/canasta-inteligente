@@ -1,0 +1,326 @@
+# Explicaciones de docs/funciones.pdf (RNF-9.6).
+#
+# Cada función o clase del código tiene acá una explicación sencilla, en su módulo. Las palabras
+# técnicas se escriben entre llaves: {semáforo}, o {texto que se ve|término del diccionario}.
+# Todo término usado tiene que estar definido en [glosario].
+#
+# Después de editar: python docs/generar_funciones.py
+# tests/test_documentacion.py falla si falta alguna función, si sobra alguna que ya no existe
+# o si el PDF quedó desactualizado.
+
+[modulos."canasta/config.py"]
+titulo = "Configuración"
+resumen = "Un único lugar con todos los valores ajustables del sistema: dónde está la base, cuál es la zona, cuántos procesos usar, cuántos reintentos hacer, etc. Ningún otro archivo repite estos números (RNF-1.1)."
+
+[modulos."canasta/config.py".funciones]
+"ConfigDescargas" = "Agrupa las opciones de las descargas: cuántas a la vez, cuántas como máximo al mismo servidor, cuántos {reintentos|reintento}, cuánto esperar entre intentos y el {timeout}. Trae valores por defecto; la línea de comandos y los tests pueden cambiarlos."
+
+[modulos."canasta/models.py"]
+titulo = "Contratos de datos"
+resumen = "Define las «fichas» que viajan entre las etapas. Todas las etapas hablan el mismo idioma porque usan estas mismas estructuras (RNF-1.2). Son {dataclasses|dataclass} livianas, fáciles de mandar a otros {procesos|proceso}."
+
+[modulos."canasta/models.py".funciones]
+"Fuente" = "Dice de dónde sale la ingesta: de un archivo ZIP de SEPA en el disco o de un servidor ({mock}). Guarda el tipo y la ubicación (ruta del archivo o dirección web)."
+"Fuente.archivo" = "Atajo para crear una Fuente de tipo archivo a partir de una ruta."
+"Fuente.mock" = "Atajo para crear una Fuente de tipo servidor a partir de una dirección web. Le saca la barra final para que las direcciones se armen bien."
+"Pedido" = "Un archivo que hay que descargar: su dirección web, la fecha de los precios y su nombre."
+"Descarga" = "El ZIP de una empresa listo para leer. Si vino por internet trae los datos adentro; si está dentro del ZIP grande del disco, trae solo «dónde encontrarlo», para no mandarle cientos de megas a cada {proceso}."
+"Fallido" = "Registro de una descarga que no se pudo hacer ni después de todos los reintentos: qué dirección, por qué falló (por ejemplo «timeout» o «http_503») y cuántas veces se intentó."
+"Comercio" = "Una sucursal: su identificador, la cadena a la que pertenece, nombre, dirección, localidad, provincia y coordenadas."
+"FilaPrecio" = "Una línea de precios tal como viene del archivo de SEPA, todavía como texto y sin limpiar."
+"FilaNormalizada" = "Una línea de precios ya limpia: precios como números, presentación llevada a kg, litros o unidades, y el código del producto ya definido."
+"FilaNormalizada.precio_por_unidad" = "Calcula cuánto cuesta el kilo, el litro o la unidad (usa el precio de promoción si hay). Si no se conoce el tamaño del producto, no devuelve nada."
+"contador_etapa" = "Crea un {contador} con el formato que usan todas las etapas: cuántas cosas entraron, cuántas salieron y cuántas se descartaron y por qué motivo."
+"total_descartes" = "Suma todos los descartes de un contador, sin importar el motivo."
+"Reporte" = "El informe de una ingesta: un contador por etapa, cuánto tardó, la lista de descargas fallidas y si se interrumpió con Ctrl+C."
+"Reporte.etapa" = "Devuelve el contador de una etapa; si todavía no existe, lo crea vacío."
+"Reporte.sumar" = "Junta otro reporte dentro de este: suma los contadores etapa por etapa y agrega sus fallidos. Así cada {proceso} lleva su propio reporte y al final se unen."
+"Reporte.cuadra" = "Verifica que no se perdió nada: en cada etapa, lo que entró es igual a lo que salió más lo descartado, y lo que sale de una etapa es exactamente lo que entra a la siguiente."
+"ResultadoEmpresa" = "Lo que devuelve un {proceso} al terminar una empresa: sus sucursales dentro de la zona, las filas normalizadas agrupadas en {lotes|lote} y su reporte."
+
+[modulos."canasta/zona.py"]
+titulo = "Zona geográfica"
+resumen = "Decide qué sucursales entran en la zona de estudio (Mar del Plata y Batán, por defecto)."
+
+[modulos."canasta/zona.py".funciones]
+"distancia_km" = "Calcula la distancia en kilómetros entre dos puntos del mapa teniendo en cuenta que la Tierra es redonda (fórmula de {haversine})."
+"_sin_tildes" = "Pasa un texto a minúsculas y le saca las tildes, para que «Batán» y «batan» se consideren iguales."
+"Zona" = "Describe la zona: un centro (latitud y longitud), un radio en kilómetros y una lista de localidades de respaldo."
+"Zona.contiene" = "Responde si una sucursal está dentro de la zona. Si tiene coordenadas, mide la distancia al centro; si no las tiene, se fija si su localidad es una de las aceptadas."
+
+[modulos."canasta/db/conexion.py"]
+titulo = "Conexión a la base"
+resumen = "Abre la base de datos {SQLite} siempre de la misma manera y crea sus tablas."
+
+[modulos."canasta/db/conexion.py".funciones]
+"conectar" = "Abre la base de datos (y crea la carpeta si falta) con la configuración del proyecto: modo {WAL}, escritura rápida y control de las relaciones entre tablas. Es la única forma de abrir la base en todo el sistema."
+"init_db" = "Crea las tablas descritas en schema.sql si todavía no existen y actualiza las bases viejas."
+"_migrar" = "Actualiza una base creada con una versión anterior del sistema agregándole las columnas nuevas, sin borrar datos ({migración})."
+
+[modulos."canasta/pipeline/colectores.py"]
+titulo = "Etapa 1: descargas"
+resumen = "Descarga los archivos de las sucursales desde un servidor, muchos a la vez, usando {asyncio}. Si un pedido falla lo reintenta, esperando cada vez más; si no hay caso, lo anota como fallido y sigue con el resto."
+
+[modulos."canasta/pipeline/colectores.py".funciones]
+"crear_sesion" = "Prepara el «navegador» ({aiohttp}) con el que se hacen todas las descargas, con el {timeout} configurado."
+"listar_mock" = "Le pide al servidor la lista de archivos disponibles (/indice) y arma un Pedido por cada uno. Si el servidor no responde, avisa con un mensaje que explica cómo levantarlo."
+"_reintentable" = "Decide si vale la pena reintentar según el {código HTTP}: sí ante «demasiados pedidos» (429) o errores del servidor (500 o más); no ante «no existe» (404) y similares."
+"Colector" = "El encargado de descargar: comparte la conexión, anota todo en el reporte y tiene un {semáforo} por servidor para no mandarle demasiados pedidos a la vez."
+"Colector.__init__" = "Prepara el colector: guarda la sesión, el reporte y la configuración, y crea los semáforos (uno por servidor, a medida que hacen falta)."
+"Colector.descargar" = "Descarga un archivo. Respeta el semáforo del servidor y, si falla por {timeout}, por la conexión o por un error del servidor, espera y reintenta; cada espera dura el doble que la anterior ({backoff exponencial}). Devuelve la Descarga o, si se agotaron los intentos, un Fallido."
+"descargar_todos" = "Descarga una lista de pedidos con varios trabajadores a la vez. Cada archivo bajado se entrega a la etapa siguiente; si esa etapa está llena, el trabajador espera ({contrapresión}). Si se pide parar, no empieza descargas nuevas."
+"descargar_todos.trabajador" = "Un trabajador: toma el siguiente pedido libre, lo descarga y lo entrega. Repite hasta que no quedan pedidos o se pide parar."
+"_en_serie" = "Versión interna que descarga los pedidos de a uno y los va entregando a medida que llegan ({generador} asíncrono)."
+"descargar_en_serie" = "Descarga de a un archivo por vez, para el modo secuencial. Usa el mismo Colector (mismos reintentos y conteos); la única diferencia es que nunca hay dos descargas al mismo tiempo."
+
+[modulos."canasta/pipeline/parsers.py"]
+titulo = "Etapa 2: lectura de archivos"
+resumen = "Abre los ZIP de SEPA y convierte su contenido en sucursales y filas de precios, leyendo de a poco ({streaming}) para no llenar la memoria."
+
+[modulos."canasta/pipeline/parsers.py".funciones]
+"listar_archivo" = "Mira el ZIP diario de SEPA y arma una lista con un «puntero» a cada ZIP de empresa que contiene, sin leer los datos todavía."
+"leer_datos" = "Devuelve el contenido del ZIP de una empresa: el que vino por internet o el que hay que sacar del ZIP grande."
+"_leer_csv" = "Lee un archivo {CSV} de SEPA línea por línea. Saltea las líneas vacías y el pie «Última actualización», y descarta (contando el motivo) las filas con columnas de más o de menos."
+"parsear_empresa" = "Procesa el ZIP de una empresa: lee sus sucursales, se queda con las que están en la zona y prepara la lectura de sus precios. Si la empresa no tiene ninguna sucursal en la zona, ni siquiera lee sus productos."
+"parsear_empresa.filas" = "Va leyendo los precios de la empresa y entrega solo los de sucursales dentro de la zona, como FilaPrecio ({generador})."
+"en_lotes" = "Agrupa las filas en paquetes ({lotes|lote}) de tamaño fijo, para procesarlas y guardarlas de a muchas juntas."
+"_a_float" = "Convierte un texto como «12,5» en el número 12.5; si no es un número, no devuelve nada."
+
+[modulos."canasta/pipeline/normalizacion.py"]
+titulo = "Etapa 3: normalización"
+resumen = "Limpia cada fila de precios: convierte textos en números, lleva la presentación a kg, litros o unidades, decide el precio efectivo y descarta las filas sin un precio válido."
+
+[modulos."canasta/pipeline/normalizacion.py".funciones]
+"unidad_base" = "Traduce la forma en que la cadena escribió la unidad («Kg», «gr.», «Lts» y más de 30 variantes) a una unidad base y un factor. Por ejemplo, «gr» es kg con factor 0,001."
+"extraer_presentacion" = "Averigua el tamaño del producto en unidad base. Primero lo busca en la descripción (por ejemplo «X 500 GRS») con una {expresión regular}, porque algunas cadenas cargan mal los campos numéricos; si no lo encuentra, usa esos campos."
+"codigo_producto" = "Decide con qué código se identifica el producto. Si tiene un {EAN} real se usa ese, y así el mismo producto se reconoce en todas las cadenas; si no, se arma un código propio de la empresa."
+"normalizar_fila" = "Normaliza una fila: valida el precio de lista, usa la promoción solo si es menor que el precio de lista, y calcula el código y la presentación. Si el precio no sirve, devuelve el motivo del descarte."
+"normalizar_lote" = "Normaliza un lote entero y devuelve las filas limpias y su contador. Es la unidad de trabajo que se manda a los {procesos|proceso}."
+"_a_float" = "Convierte un texto como « 12,5 » en el número 12.5 (ignora los espacios); si no es un número, no devuelve nada."
+
+[modulos."canasta/pipeline/trabajo.py"]
+titulo = "Unidades de trabajo"
+resumen = "Las funciones que hacen el trabajo real de cada empresa. Las usan igual el modo secuencial y el concurrente: solo cambia quién las llama y cuándo (RNF-1.3)."
+
+[modulos."canasta/pipeline/trabajo.py".funciones]
+"procesar_empresa" = "Hace todo el trabajo pesado de una empresa: la lee, filtra por zona y normaliza sus precios en lotes. Corre dentro de un proceso del {pool de procesos}. Opcionalmente corta después de N filas (solo en el modo secuencial)."
+"escribir_resultado" = "Guarda en la base las sucursales y los precios de una empresa, todo o nada: si algo falla a mitad de camino, la empresa no queda guardada a medias."
+"verificar_conteo" = "Control final de que no se perdió nada: cada etapa cuadra, las filas pasan completas de una etapa a la otra y cada archivo descargado llegó a procesarse. Es lo que imprime «conteo OK»."
+"registrar_reporte" = "Al terminar una ingesta, anota en el {registro} los contadores de cada etapa y si el conteo cuadró. Solo se ve si se pide el {nivel de registro} INFO (--log INFO)."
+
+[modulos."canasta/pipeline/escritor.py"]
+titulo = "Etapa 4: escritor único"
+resumen = "El único lugar del sistema que escribe en la base. Usa {UPSERT} para que repetir una ingesta no duplique datos, y agrupa muchas empresas en cada {transacción} para no frenar todo con escrituras al disco."
+
+[modulos."canasta/pipeline/escritor.py".funciones]
+"Escritor" = "El escritor de la base. Lleva la cuenta de cuántas filas faltan confirmar y recuerda los productos ya guardados ({caché}) para no volver a consultarlos."
+"Escritor.__init__" = "Prepara el escritor con la conexión a la base y cada cuántas filas confirmar."
+"Escritor.empresa" = "Envuelve el guardado de una empresa ({context manager}). Si algo falla, deshace la transacción en curso ({rollback}) y limpia la caché; si sale bien, confirma si ya se juntaron suficientes filas."
+"Escritor.confirmar" = "Hace el {commit} (guarda definitivamente) si se juntaron suficientes filas, o siempre si se lo fuerza. Se llama al final, antes de cerrar la base."
+"Escritor.guardar_comercios" = "Guarda o actualiza las sucursales de una empresa."
+"Escritor.guardar_lote" = "Guarda un lote de precios. Primero se asegura de que cada producto exista (si dos cadenas lo describen distinto, gana la sucursal de identificador menor, para que el resultado no dependa del orden de llegada) y después guarda los precios."
+
+[modulos."canasta/pipeline/secuencial.py"]
+titulo = "Modo secuencial"
+resumen = "La versión «de a una cosa por vez» de la ingesta. Es la referencia contra la que se compara el modo concurrente: los dos tienen que dejar la base idéntica."
+
+[modulos."canasta/pipeline/secuencial.py".funciones]
+"_descargas" = "Según la fuente, devuelve las empresas del ZIP del disco o las va descargando de a una desde el servidor."
+"ejecutar" = "Hace la ingesta completa de a una empresa por vez: obtenerla, procesarla, guardarla y recién entonces pasar a la siguiente. Permite cortar tras N filas (--limite) para pruebas rápidas. Al final confirma lo pendiente y devuelve el reporte."
+
+[modulos."canasta/pipeline/coordinador.py"]
+titulo = "Modo concurrente"
+resumen = "Organiza la ingesta como una línea de montaje: un productor consigue las empresas, varios {procesos|proceso} las procesan en paralelo y un único escritor las guarda. Las etapas se conectan con {colas|cola} de tamaño limitado."
+
+[modulos."canasta/pipeline/coordinador.py".funciones]
+"_inicializar_proceso" = "Se ejecuta al arrancar cada proceso del {pool de procesos}: le indica que ignore Ctrl+C (eso lo maneja el proceso principal) y espera en una {barrera} a que todos estén listos. Evita que un Ctrl+C durante el arranque rompa el pool."
+"_listo" = "Tarea vacía. Sirve solo para obligar al pool a arrancar todos sus procesos antes de empezar."
+"_arrancar_pool" = "Arranca todos los procesos del pool mandándole una tarea vacía a cada uno y esperando que terminen."
+"_producir" = "El productor: pone en la primera cola las empresas del ZIP o las que va descargando del servidor. Si se pidió parar, deja de producir. Al final pone un {centinela} FIN por cada procesador."
+"_procesar" = "Un procesador: toma empresas de la primera cola, manda cada una a un proceso del pool (procesar_empresa) y pone el resultado en la segunda cola. Cuando recibe FIN, le pasa un FIN al escritor y termina."
+"_cerrar" = "Al terminar, confirma lo pendiente y cierra la base. Corre en el {hilo} del escritor."
+"_escribir" = "El escritor: toma resultados de la segunda cola y los guarda en su hilo propio (porque SQLite hace esperar al que escribe). Suma los contadores al reporte. Termina cuando recibió un FIN de cada procesador."
+"ejecutar_async" = "Arma y corre toda la línea de montaje: crea las colas, el hilo del escritor y el pool, lanza todas las tareas juntas con un {TaskGroup} y, pase lo que pase, cierra todo en orden y devuelve el reporte."
+"ejecutar" = "La puerta de entrada al modo concurrente. Arranca el {event loop} y cambia lo que hace Ctrl+C: el primero pide un apagado ordenado; el segundo corta en el acto."
+"ejecutar.principal" = "{Corrutina|corrutina} principal: instala el manejo de Ctrl+C, corre la ingesta y al final le devuelve a Ctrl+C su comportamiento normal."
+"ejecutar.principal.al_interrumpir" = "Lo que pasa al apretar Ctrl+C ({señal}): la primera vez avisa y activa el {evento} «parar»; la segunda vez corta sin esperar."
+
+[modulos."canasta/consultas.py"]
+titulo = "Consultas"
+resumen = "Funciones que solo leen la base para mostrar información: buscar productos, resumir lo cargado y calcular la {huella}."
+
+[modulos."canasta/consultas.py".funciones]
+"PrecioEnCadena" = "El precio más barato de un producto en una cadena, con la sucursal donde está."
+"ResultadoBusqueda" = "Un producto encontrado por la búsqueda: descripción, marca, tamaño, precio mínimo y máximo, en cuántas cadenas está y el detalle por cadena."
+"ResultadoBusqueda.presentacion" = "Muestra el tamaño de forma amigable: «500 g» en vez de «0,5 kg», «750 ml» en vez de «0,75 l»."
+"ResultadoBusqueda.por_unidad" = "Precio del kilo, el litro o la unidad, tomando el precio más barato."
+"_sin_tildes" = "Le saca las tildes a un texto, para que buscar «azucar» encuentre «AZÚCAR»."
+"buscar" = "Busca productos cuya descripción o marca tenga todas las palabras pedidas. Muestra primero los que venden más cadenas (los más fáciles de comparar). Se puede filtrar por cadena."
+"_detalle" = "Para un producto, la sucursal más barata de cada cadena."
+"huella" = "Calcula una «huella digital» ({hash} {SHA-256}) de todo el contenido de la base. Si dos ingestas dejan la misma huella, sus bases son idénticas: así se comprueba que el modo concurrente da lo mismo que el secuencial ({determinista})."
+"resumen" = "Cuenta lo que hay cargado: fechas, sucursales, productos y precios, en total y por cadena."
+
+[modulos."canasta/cli.py"]
+titulo = "Línea de comandos"
+resumen = "Lo que se ejecuta al escribir «python -m canasta ...» ({CLI}). Solo interpreta lo que pidió el usuario, llama a la función que corresponde y muestra el resultado."
+
+[modulos."canasta/cli.py".funciones]
+"_zip_mas_reciente" = "Busca en data/raw el ZIP de SEPA más nuevo, para no tener que escribir su nombre."
+"main" = "Define los comandos (initdb, ingesta, resumen, buscar, optimizar) y sus opciones, lee lo que escribió el usuario y ejecuta lo que corresponde. Con --log se elige el {nivel de registro}: con INFO se ve cuándo empieza y termina cada etapa y sus contadores."
+"_ingesta" = "Prepara y lanza una ingesta: valida las opciones; arma la fuente, la zona y la configuración de descargas; elige el modo secuencial o el concurrente, y muestra el reporte, las descargas fallidas y si el conteo dio bien."
+"_miles" = "Escribe un número con punto de miles: 200957 se muestra como «200.957»."
+"_imprimir_reporte" = "Muestra la tabla de la ingesta: por cada etapa, cuánto entró, salió y se descartó (y por qué), y el tiempo total."
+"_pesos" = "Escribe un importe en formato argentino: «$1.234,56»."
+"_imprimir_resumen" = "Muestra como tabla el resultado del comando resumen."
+"_imprimir_busqueda" = "Muestra como tabla el resultado del comando buscar y, si se pidió, el detalle por cadena."
+
+[modulos."mock_server/app.py"]
+titulo = "Servidor mock"
+resumen = "Un servidor falso que imita a muchas sucursales publicando sus precios, con demoras y errores configurables. Sirve para probar y medir las descargas sin depender de internet ({mock})."
+
+[modulos."mock_server/app.py".funciones]
+"ConfigMock" = "Las opciones del servidor falso: cuántas sucursales, {latencia}, {jitter}, probabilidad de error, fallas iniciales por sucursal, cantidad de productos, {semilla}, etc."
+"cargar_catalogo" = "Arma la lista de productos que van a «vender» las sucursales falsas: los reales de la base si existe, o inventados si no. Para la misma configuración, siempre es la misma lista."
+"generar_zip" = "Genera el ZIP de una sucursal falsa con el mismo formato que SEPA, para que el lector real lo entienda. El mismo número de sucursal con la misma semilla da siempre el mismo archivo."
+"crear_app" = "Arma el servidor web con sus tres direcciones ({endpoints|endpoint}): /indice, /sucursal/N.zip y /salud."
+"crear_app.zip_de" = "Devuelve el ZIP de una sucursal, generándolo solo la primera vez que se pide ({caché})."
+"crear_app.indice" = "Responde la lista de archivos disponibles, en formato {JSON}."
+"crear_app.sucursal" = "Responde el ZIP de una sucursal después de una demora simulada, y a veces un error 503 a propósito. Las demoras y los errores dependen solo de la semilla, la sucursal y el número de intento, no del orden en que llegan los pedidos."
+"crear_app.salud" = "Responde «ok»: sirve para saber si el servidor está levantado."
+"ServidorEnHilo" = "Levanta el servidor falso dentro del mismo programa, en un {hilo} aparte y en un puerto libre. Lo usan los tests."
+"ServidorEnHilo.__init__" = "Prepara el servidor, sin arrancarlo todavía."
+"ServidorEnHilo.pedidos_atendidos" = "Cuenta cuántos pedidos de sucursales recibió el servidor hasta ahora (también los que respondieron error)."
+"ServidorEnHilo._correr" = "Lo que hace el hilo del servidor: crea su propio {event loop}, arranca el servidor y queda atendiendo hasta que se le pide parar. Si no puede arrancar, avisa del error."
+"ServidorEnHilo.__enter__" = "Al entrar al bloque «with»: arranca el hilo, espera a que el servidor esté listo y devuelve su dirección."
+"ServidorEnHilo.__exit__" = "Al salir del bloque «with»: detiene el servidor y espera a que el hilo termine."
+
+[modulos."mock_server/__main__.py"]
+titulo = "Arranque del mock"
+resumen = "Lo que se ejecuta al escribir «python -m mock_server ...»."
+
+[modulos."mock_server/__main__.py".funciones]
+"main" = "Lee las opciones de la línea de comandos, arma la configuración, muestra un resumen y deja el servidor atendiendo en el puerto 8080."
+
+[modulos."benchmarks/comun.py"]
+titulo = "Mediciones: piezas comunes"
+resumen = "Herramientas que comparten todos los experimentos de rendimiento: anotar la máquina usada, levantar el {mock} aparte, medir CPU y memoria, y calcular estadísticas."
+
+[modulos."benchmarks/comun.py".funciones]
+"entorno" = "Junta los datos de la computadora en la que se mide: procesador, núcleos, memoria RAM, versión de Python y sistema operativo. Sin esto, los tiempos no se pueden comparar con otra máquina."
+"guardar_entorno" = "Guarda esos datos en entorno.json, junto a los resultados."
+"_servir" = "Lo que corre dentro del {proceso} del mock: levanta el servidor, avisa su dirección y espera hasta que le digan que termine."
+"mock_en_proceso" = "Levanta el mock en un {proceso} aparte y devuelve su dirección; al salir del bloque lo apaga ({context manager}). Va aparte para que el servidor no le quite tiempo al programa que se está midiendo (por el {GIL})."
+"Consumo" = "Lo que gastó el programa durante una medición: porcentaje de CPU (100 = un núcleo entero) y memoria máxima en MB."
+"medir_consumo" = "Mide la CPU y la memoria que usa un bloque de código ({context manager}). Para la memoria, un {hilo} aparte la consulta cada 50 ms y se queda con el valor más alto."
+"medir_consumo.muestrear" = "El trabajo de ese hilo: leer la memoria cada 50 ms hasta que termine la medición."
+"percentil" = "Calcula un {percentil} de una lista de valores (por ejemplo, el p95 de las latencias)."
+"mediana_y_desvio" = "Devuelve la {mediana} y el {desvío estándar} de las repeticiones de una medición."
+"escribir_csv" = "Guarda una lista de filas como tabla {CSV}, con encabezados."
+"avisar" = "Muestra el avance en pantalla, porque los experimentos largos tardan minutos u horas."
+
+[modulos."benchmarks/e1_descargas.py"]
+titulo = "Experimento E1: descargas"
+resumen = "Responde cuánto mejora descargar con {asyncio} frente a hacerlo de a una y frente a usar {hilos|hilo}. Baja 100, 500 y 1000 sucursales del {mock} (200 ms de {latencia}) con 1 a 128 descargas simultáneas, y guarda tablas y gráficos."
+
+[modulos."benchmarks/e1_descargas.py".funciones]
+"Medicion" = "El resultado de una corrida: tiempo total, latencia de cada pedido, pedidos fallidos y {reintentos|reintento}."
+"ColectorMedido" = "El mismo colector que usa la ingesta, con un agregado: anota cuánto tardó cada pedido. Así se mide el código real, no una copia."
+"ColectorMedido.__init__" = "Prepara el colector y la lista donde se anotan las latencias."
+"ColectorMedido.descargar" = "Descarga como siempre, pero toma el tiempo antes y después."
+"_config" = "Arma la configuración de descargas para una cantidad de descargas simultáneas."
+"_completar" = "Copia a la medición los fallidos y reintentos que quedaron en el reporte."
+"medir_secuencial" = "Mide la línea base: descargar de a una sucursal por vez, con la misma función que usa la ingesta secuencial."
+"medir_asyncio" = "Mide la descarga con {asyncio}: el mismo colector y los mismos trabajadores que usa la ingesta concurrente."
+"medir_asyncio.correr" = "La {corrutina} que hace la medición: lee el índice, descarga todo y toma el tiempo."
+"medir_asyncio.correr.descartar" = "Recibe cada archivo descargado y lo tira: en E1 solo interesa la descarga."
+"medir_hilos" = "Mide la alternativa con {hilos|hilo}: un grupo de hilos donde cada uno hace pedidos y se queda esperando la respuesta."
+"medir_hilos.bajar" = "Lo que hace cada hilo con una sucursal: pedirla, leerla y anotar cuánto tardó."
+"_variantes" = "Lista de combinaciones a medir: la secuencial una vez, y asyncio e hilos con cada nivel de simultaneidad."
+"_medir" = "Elige la función de medición que corresponde a cada variante."
+"correr" = "Hace el experimento completo: por cada cantidad de sucursales levanta el mock, corre cada variante (1 vez de calentamiento que no se cuenta y 5 que sí), y guarda e1_descargas.csv, e1_resumen.csv y los gráficos."
+"resumir" = "Agrupa las repeticiones y calcula {mediana}, {desvío estándar}, {throughput}, {speedup} y {eficiencia} contra la versión secuencial."
+"graficar" = "Dibuja dos gráficos: tiempo y throughput según la cantidad de descargas simultáneas, con la línea secuencial como referencia."
+
+[modulos."benchmarks/run_all.py"]
+titulo = "Mediciones: script único"
+resumen = "Regenera todos los experimentos con un solo comando: «python benchmarks/run_all.py». Por ahora corre E1; los demás se agregan en T17 y T20."
+
+[modulos."benchmarks/run_all.py".funciones]
+"main" = "Lee las opciones (--rapido para una versión corta de prueba, --salida para otra carpeta), guarda los datos de la máquina y corre los experimentos."
+
+# Módulos que todavía no tienen funciones: al implementarlos, se saca «pendiente» y se agregan sus funciones.
+
+[modulos."canasta/pipeline/matching.py"]
+titulo = "Etapa 3b: matching de productos"
+resumen = "Unificará los productos sin código de barras entre cadenas, comparando sus descripciones."
+pendiente = "T13"
+
+[modulos."canasta/optimizador/optimizador.py"]
+titulo = "Optimizador"
+resumen = "Calculará en qué supermercado, o combinación de hasta 3, conviene comprar la lista."
+pendiente = "T14 y T15"
+
+[modulos."canasta/web/app.py"]
+titulo = "Página web"
+resumen = "Ofrecerá las mismas consultas que la línea de comandos desde el navegador."
+pendiente = "T21"
+
+
+[glosario]
+"desvío estándar" = "Cuánto se alejan en promedio las repeticiones de una medición entre sí. Si es chico, la medición es confiable."
+"eficiencia" = "{speedup} dividido la cantidad de trabajadores. 1 significa que cada trabajador agregado rinde completo; menos de 1, que hay pérdidas."
+"GIL" = "Candado interno de Python que deja ejecutar código Python a un solo {hilo} por vez. Por eso los hilos sirven para esperar, pero no para calcular en paralelo."
+"mediana" = "El valor del medio cuando se ordenan las mediciones. Se usa en lugar del promedio porque una corrida rara no la mueve."
+"nivel de registro" = "Cuánto detalle muestra el {registro}: DEBUG (todo), INFO (inicio, fin y contadores), WARNING (solo avisos, el valor por defecto) o ERROR."
+"percentil" = "El p95 es el valor por debajo del cual queda el 95 % de las mediciones. Muestra los casos lentos que el promedio esconde."
+"registro" = "Mensajes que el programa va dejando mientras trabaja (logging), con la hora y de qué parte vienen. Sirven para seguir qué pasó."
+"speedup" = "Cuántas veces más rápido es algo que la versión secuencial: tiempo secuencial dividido tiempo nuevo."
+"throughput" = "Cantidad de trabajo terminado por segundo; en E1, pedidos descargados por segundo."
+"aiohttp" = "Biblioteca de Python para hacer pedidos a sitios web usando {asyncio}, es decir, sin quedarse bloqueado esperando cada respuesta."
+"asyncio" = "Herramienta de Python para manejar muchas esperas a la vez (por ejemplo, cientos de descargas) con un solo {hilo}: mientras una tarea espera la red, otra avanza."
+"backoff exponencial" = "Forma de reintentar en la que cada espera dura el doble que la anterior (0,5 s, 1 s, 2 s...). Le da tiempo al servidor a recuperarse sin bombardearlo."
+"barrera" = "Punto de encuentro: cada participante que llega espera ahí hasta que llegaron todos, y recién entonces siguen todos juntos."
+"caché" = "Memoria de cosas ya calculadas o consultadas, para no repetir el trabajo."
+"centinela" = "Valor especial (en este proyecto, FIN) que se manda por una {cola} para avisar «no viene nada más»."
+"CLI" = "Interfaz de línea de comandos: usar el programa escribiendo órdenes en la terminal."
+"código HTTP" = "Número con el que un servidor web responde un pedido: 200 = bien; 404 = no existe; 429 = demasiados pedidos; 500 o más = error del servidor (503 = no disponible por ahora)."
+"cola" = "Fila de espera entre dos etapas: una pone elementos de un lado y la otra los saca del otro, en orden. Si tiene un tamaño máximo y está llena, el que quiere poner espera."
+"commit" = "Confirmar una {transacción}: a partir de ahí los cambios quedan guardados definitivamente en la base."
+"context manager" = "Objeto que se usa con «with» y garantiza que algo se haga al entrar y al salir de un bloque (por ejemplo, deshacer cambios si hubo un error), pase lo que pase."
+"contador" = "Diccionario de Python (Counter) que lleva cuentas por nombre, por ejemplo «entradas: 10, salidas: 8»."
+"contrapresión" = "Mecanismo por el cual una etapa rápida se frena sola cuando la siguiente está atrasada, porque la {cola} entre ambas se llenó. Evita que la memoria se llene."
+"corrutina" = "Función de {asyncio} (definida con «async def») que puede pausarse mientras espera algo y dejar avanzar a otras."
+"CSV" = "Archivo de texto que contiene una tabla: una fila por línea y columnas separadas por un carácter (en SEPA, la barra vertical «|»)."
+"dataclass" = "Forma corta de definir en Python una «ficha» con campos (por ejemplo, nombre y precio) sin escribir código repetitivo."
+"determinista" = "Que con la misma entrada da siempre el mismo resultado, sin importar el orden en que se hicieron las cosas ni cuántos procesos trabajaron."
+"EAN" = "Código de barras internacional de un producto. El mismo producto tiene el mismo EAN en todas las cadenas."
+"endpoint" = "Cada dirección de un servidor web que responde algo, por ejemplo /indice."
+"evento" = "Aviso compartido entre tareas que puede estar activado o no. En este proyecto, el evento «parar» se activa con Ctrl+C."
+"event loop" = "El «motor» de {asyncio}: va despertando a cada tarea cuando lo que esperaba está listo."
+"expresión regular" = "Patrón para buscar textos con cierta forma, por ejemplo «un número seguido de GRS o KG»."
+"generador" = "Función que entrega resultados de a uno a medida que se le piden, en lugar de armar la lista completa en memoria."
+"hash" = "Resumen de unos datos en un texto de largo fijo: datos iguales dan el mismo hash, y el mínimo cambio da uno totalmente distinto."
+"haversine" = "Fórmula que calcula la distancia entre dos puntos de la Tierra a partir de su latitud y longitud, considerándola una esfera."
+"hilo" = "Línea de ejecución dentro de un mismo programa. Los hilos comparten la memoria; en Python no calculan en paralelo, pero sirven para esperar algo sin frenar al resto."
+"huella" = "En este proyecto, el {hash} {SHA-256} del contenido de la base. Si dos bases tienen la misma huella, tienen los mismos datos."
+"jitter" = "Variación al azar de la {latencia}: a veces un poco más rápido, a veces un poco más lento."
+"JSON" = "Formato de texto para intercambiar datos estructurados, muy usado en la web."
+"latencia" = "Tiempo que tarda en llegar una respuesta desde que se hizo el pedido."
+"lote" = "Grupo de filas que se procesan o guardan juntas (por defecto, 1.000), para no pagar el costo de hacerlo de a una."
+"migración" = "Cambio que actualiza la estructura de una base existente a la nueva versión del sistema sin perder sus datos."
+"mock" = "Imitación de un servicio real, usada para probar y medir en condiciones controladas."
+"pool de procesos" = "Grupo fijo de {procesos|proceso} listos para recibir trabajo (en Python, ProcessPoolExecutor): se les mandan tareas y devuelven resultados."
+"proceso" = "Programa en ejecución con su propia memoria. Varios procesos pueden usar varios núcleos de la CPU al mismo tiempo: esto es paralelismo real."
+"reintento" = "Volver a hacer un pedido que falló, por si el error era pasajero."
+"rollback" = "Deshacer una {transacción}: todos los cambios desde el último {commit} se descartan, como si no hubieran pasado."
+"semáforo" = "Contador de permisos: solo deja pasar a N tareas a la vez, y las demás esperan a que alguna devuelva su permiso."
+"semilla" = "Número inicial del generador de azar. Con la misma semilla, el «azar» se repite exactamente igual."
+"señal" = "Aviso que el sistema operativo le manda a un programa. Ctrl+C manda la señal SIGINT."
+"SHA-256" = "Algoritmo de {hash} muy usado; produce un resumen de 64 caracteres."
+"SQLite" = "Base de datos que vive en un único archivo (data/canasta.db), sin necesidad de un servidor."
+"streaming" = "Procesar los datos a medida que se leen, de a poco, sin cargarlos todos en memoria."
+"TaskGroup" = "Herramienta de {asyncio} que lanza varias tareas juntas y espera a que terminen todas; si una falla, cancela las demás."
+"timeout" = "Tiempo máximo de espera: si la respuesta no llega antes, el pedido se da por fallido."
+"transacción" = "Conjunto de cambios en la base que se aplican todos juntos o ninguno."
+"UPSERT" = "Operación que inserta un registro si no existe o lo actualiza si ya existe. Por eso repetir una ingesta no duplica datos."
+"WAL" = "Modo de {SQLite} (Write-Ahead Logging) que anota los cambios en un archivo aparte antes de aplicarlos: permite leer mientras se escribe y es más rápido."

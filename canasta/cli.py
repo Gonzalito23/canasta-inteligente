@@ -1,8 +1,9 @@
 """Punto de entrada por línea de comandos."""
 import argparse
+import logging
 from pathlib import Path
 
-from canasta.config import CENTRO, DATA_DIR, DB_PATH, MOCK_URL, N_PROCESOS, RADIO_KM, ConfigDescargas
+from canasta.config import CENTRO, DATA_DIR, DB_PATH, MOCK_URL, N_PROCESOS, NIVEL_LOG, RADIO_KM, ConfigDescargas
 from canasta.models import Fuente
 from canasta.zona import Zona
 
@@ -15,6 +16,8 @@ def _zip_mas_reciente() -> Path | None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="canasta")
     parser.add_argument("--db", type=Path, default=DB_PATH)
+    parser.add_argument("--log", default=NIVEL_LOG, type=str.upper, choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+                        help="nivel de detalle del registro (INFO: inicio, fin y contadores de cada etapa)")
     sub = parser.add_subparsers(dest="comando", required=True)
 
     sub.add_parser("initdb", help="crear el esquema SQLite")
@@ -48,6 +51,8 @@ def main(argv: list[str] | None = None) -> None:
     p_opt.add_argument("--k", type=int, default=1, help="máximo de comercios a combinar")
 
     args = parser.parse_args(argv)
+    logging.basicConfig(level=args.log, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+                        datefmt="%H:%M:%S")
     if args.comando == "initdb":
         from canasta.db.conexion import init_db
         init_db(args.db)

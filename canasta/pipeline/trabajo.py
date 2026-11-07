@@ -5,13 +5,16 @@ Los dos modos llaman exactamente a estas funciones; solo cambia cómo se orquest
 en un ProcessPoolExecutor (RNF-2.4).
 """
 import itertools
+import logging
 from collections import Counter
 
-from canasta.models import Descarga, Reporte, ResultadoEmpresa, contador_etapa
+from canasta.models import Descarga, Reporte, ResultadoEmpresa, contador_etapa, total_descartes
 from canasta.pipeline.escritor import Escritor
 from canasta.pipeline.normalizacion import normalizar_lote
 from canasta.pipeline.parsers import en_lotes, leer_datos, parsear_empresa
 from canasta.zona import Zona
+
+log = logging.getLogger(__name__)
 
 # Todas las etapas, en el orden del recorrido (para mostrarlas siempre igual en los dos modos).
 ETAPAS = ("descargas", "archivos", "sucursales", "lectura", "normalizacion", "escritura")
@@ -58,3 +61,15 @@ def verificar_conteo(reporte: Reporte) -> bool:
     if not reporte.cuadra(CADENA_FILAS):
         return False
     return "descargas" not in reporte.etapas or reporte.cuadra(CADENA_ARCHIVOS)
+
+
+def registrar_reporte(reporte: Reporte, modo: str) -> None:
+    """Deja en el log los contadores de cada etapa y el resultado de la verificación (RNF-9.5)."""
+    for nombre in sorted(reporte.etapas, key=lambda e: ETAPAS.index(e) if e in ETAPAS else len(ETAPAS)):
+        c = reporte.etapas[nombre]
+        log.info("Etapa %s: entradas=%d salidas=%d descartes=%d",
+                 nombre, c["entradas"], c["salidas"], total_descartes(c))
+    if verificar_conteo(reporte):
+        log.info("Ingesta %s terminada en %.2f s: conteo OK", modo, reporte.segundos)
+    else:
+        log.error("Ingesta %s terminada en %.2f s: el conteo no cuadra", modo, reporte.segundos)
