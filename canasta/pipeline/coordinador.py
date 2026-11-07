@@ -36,6 +36,10 @@ log = logging.getLogger(__name__)
 # En Windows, Ctrl+C llega como SIGINT; Ctrl+Break (y la señal que usan los tests) como SIGBREAK.
 _SENALES = tuple(s for s in (signal.SIGINT, getattr(signal, "SIGBREAK", None)) if s is not None)
 _TIMEOUT_ARRANQUE = 60   # segundos máximos para que arranquen todos los procesos del pool
+# En Windows, a veces un proceso muere al arrancar con "WinError 6" en la cola de tareas del pool
+# (pasa sobre todo la primera vez después de cambiar el código). Como todavía no se procesó nada,
+# se descarta ese pool y se crea otro.
+_INTENTOS_ARRANQUE = 3
 
 
 def _inicializar_proceso(listos: threading.Barrier) -> None:
@@ -53,6 +57,13 @@ def _inicializar_proceso(listos: threading.Barrier) -> None:
 
 def _listo() -> None:
     """Tarea vacía: cuando termina una, todos los procesos ya pasaron la barrera del inicializador."""
+
+
+def _crear_pool(procesos: int) -> ProcessPoolExecutor:
+    ctx = multiprocessing.get_context("spawn")
+    listos = ctx.Barrier(procesos, timeout=_TIMEOUT_ARRANQUE)
+    return ProcessPoolExecutor(max_workers=procesos, mp_context=ctx,
+                               initializer=_inicializar_proceso, initargs=(listos,))
 
 
 async def _arrancar_pool(pool: ProcessPoolExecutor, procesos: int) -> None:
@@ -135,20 +146,24 @@ async def ejecutar_async(
     cola_resultados: asyncio.Queue = asyncio.Queue(maxsize=tam_cola)
     # Un solo hilo para SQLite: la conexión se crea, se usa y se cierra siempre en ese hilo.
     hilo_escritor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="escritor")
-    listos = multiprocessing.get_context("spawn").Barrier(procesos, timeout=_TIMEOUT_ARRANQUE)
-    pool = ProcessPoolExecutor(max_workers=procesos, mp_context=multiprocessing.get_context("spawn"),
-                               initializer=_inicializar_proceso, initargs=(listos,))
-    escritor = None
+    pool = escritor = None
     try:
         escritor = await loop.run_in_executor(hilo_escritor, lambda: Escritor(conectar(db_path)))
-        try:
-            await _arrancar_pool(pool, procesos)
-        except BrokenProcessPool:
-            if not parar.is_set():
-                raise
-            # Interrumpido mientras los procesos arrancaban: no se llegó a procesar nada.
-            log.warning("Interrupción durante el arranque: no se procesó nada.")
-            return reporte
+        for intento in range(1, _INTENTOS_ARRANQUE + 1):
+            pool = _crear_pool(procesos)
+            try:
+                await _arrancar_pool(pool, procesos)
+                break
+            except BrokenProcessPool:
+                pool.shutdown(wait=True, cancel_futures=True)
+                if parar.is_set():
+                    # Interrumpido mientras los procesos arrancaban: no se llegó a procesar nada.
+                    log.warning("Interrupción durante el arranque: no se procesó nada.")
+                    return reporte
+                if intento == _INTENTOS_ARRANQUE:
+                    raise
+                log.warning("El pool de procesos no arrancó (intento %d de %d): creo otro.",
+                            intento, _INTENTOS_ARRANQUE)
         async with asyncio.TaskGroup() as tg:
             tg.create_task(_producir(fuente, cola_descargas, procesos, reporte, descargas, parar))
             for _ in range(procesos):
@@ -157,7 +172,8 @@ async def ejecutar_async(
     except* RuntimeError as grupo:
         raise grupo.exceptions[0] from None   # p. ej. el índice no responde: mensaje claro, sin traza de grupo
     finally:
-        pool.shutdown(wait=True, cancel_futures=True)
+        if pool is not None:
+            pool.shutdown(wait=True, cancel_futures=True)
         if escritor is not None:
             await loop.run_in_executor(hilo_escritor, _cerrar, escritor)
         hilo_escritor.shutdown(wait=True)

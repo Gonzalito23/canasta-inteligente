@@ -126,6 +126,9 @@ def parsear_empresa(
                 precio_lista=r["productos_precio_lista"],
                 precio_promo=r["productos_precio_unitario_promo1"],
                 fecha=fecha,
+                precio_referencia=r["productos_precio_referencia"],
+                cantidad_referencia=r["productos_cantidad_referencia"],
+                unidad_referencia=r["productos_unidad_medida_referencia"],
             )
 
     return comercios, filas()

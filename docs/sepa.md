@@ -58,7 +58,7 @@ Resultado con la muestra del 28/10 (`ingesta --secuencial`, 36 s):
 - 54 sucursales en la zona; 8 no informan precios ese día (los 5 Carrefour "MINI" y 3 de Toledo).
 - 200.957 precios y 37.395 productos (35.773 con EAN real).
 - 8.173 productos aparecen en 3 o más cadenas: es la base para comparar.
-- 95 productos quedaron sin unidad: hay que revisarlos en T12.
+- Después de T12 quedan 48 productos sin unidad: papel higiénico, film y rollos de cocina vendidos por metro o m², que no tienen unidad base `kg`, `l` o `un`.
 
 ## Implicancias para el modelo
 
@@ -67,7 +67,8 @@ Resultado con la muestra del 28/10 (`ingesta --secuencial`, 36 s):
 | Clave de comercio | La sucursal se identifica por `(id_comercio, id_bandera, id_sucursal)` | `comercio.id` = `"{id_comercio}-{id_bandera}-{id_sucursal}"`; la cadena sale de `comercio_bandera_nombre` |
 | EAN | `id_producto` tiene 13 dígitos. `productos_ean=1` → es un EAN real (98 % en Carrefour). `productos_ean=0` → código interno, rellenado con ceros (`0000000000490` = PEPINO) | Matchear por EAN solo si `productos_ean=1`; si no, usar el respaldo por similitud de texto |
 | Unidades | No están normalizadas: `KG`, `Kg `, `kgm`, `kgr`, `GRM`, `gr.`, `L`, `lt`, `ltr`, `ML`, `CM3`, `CC`, `cmq`, `UNI`, `EA`, `cu`, `unidad`, `Precio x 1 Kg`, `Precio x 100 Gr`… | Tabla de alias → `kg` / `l` / `un` (T12) |
-| Presentación | Hay dos formas de informarla: `cantidad_presentacion=27, unidad=GR` o bien `1 UNI` con el tamaño en `cantidad_referencia` y en el texto ("X 500 GRS") | Priorizar los campos numéricos y, como respaldo, aplicar una expresión regular sobre la descripción |
+| Presentación | Hay dos formas de informarla: `cantidad_presentacion=27, unidad=GR` o bien `1 UNI` con el tamaño en `cantidad_referencia` y en el texto ("X 500 GRS"). Cencosud carga mal los campos (`1.00 \| ml.` para una botella de 1 L) | Orden (T12): peso o volumen del texto, peso o volumen de los campos, unidades del texto ("X 30 UNI"), unidades de los campos |
 | Precio por unidad | `precio_referencia` ya viene calculado, pero con bases distintas (por kg, por 100 g o por litro según la cadena) | Recalcularlo nosotros con la cantidad normalizada; usar el de la cadena solo para validar |
+| Packs | "6 X 50 GRS" es un pack, pero "LATITUD 33 X 750 CC" o "ACEITE 20W 50 X 4L" no: con el texto solo no se distinguen | El total se usa solo si lo confirman los campos o `precio_lista / precio_referencia` (±10 %); si no, el tamaño de una unidad (T12) |
 | Promos | Promo1 aparece en ~5 % de las filas; la leyenda suele ser genérica ("Producto en Oferta"); promo2 casi siempre vacía | `precio_promo` = `precio_unitario_promo1` si viene; las promociones bancarias quedan fuera de alcance |
 | Volumen | Un archivo de DIA tiene 4,2 millones de filas; el de Carrefour, 3,5 millones (470 MB) | Leer en streaming y filtrar por zona temprano (ver la sección Zona) |

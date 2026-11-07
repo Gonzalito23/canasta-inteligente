@@ -27,14 +27,15 @@ ON CONFLICT(id) DO UPDATE SET
 
 # Si dos cadenas informan el mismo producto con descripciones distintas, manda la sucursal de
 # menor id. Así el resultado no depende del orden de llegada (RNF-2.5): en el modo concurrente
-# las empresas se escriben en el orden en que terminan los procesos.
+# las empresas se escriben en el orden en que terminan los procesos. Con "<=" la misma sucursal
+# también actualiza: al reingestar, una corrección de la normalización llega a la base.
 _SQL_PRODUCTO = """
 INSERT INTO producto (codigo, ean, descripcion, marca, cantidad, unidad, origen)
 VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(codigo) DO UPDATE SET
     descripcion=excluded.descripcion, marca=excluded.marca, cantidad=excluded.cantidad,
     unidad=excluded.unidad, origen=excluded.origen
-WHERE producto.origen IS NULL OR excluded.origen < producto.origen
+WHERE producto.origen IS NULL OR excluded.origen <= producto.origen
 RETURNING id, origen
 """
 
@@ -85,7 +86,7 @@ class Escritor:
         precios = []
         for f in lote:
             conocido = self._ids.get(f.codigo)
-            if conocido is None or f.comercio_id < conocido[1]:
+            if conocido is None or f.comercio_id <= conocido[1]:
                 fila = self.con.execute(
                     _SQL_PRODUCTO, (f.codigo, f.ean, f.descripcion, f.marca, f.cantidad, f.unidad, f.comercio_id)
                 ).fetchone()

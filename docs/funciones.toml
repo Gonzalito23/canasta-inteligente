@@ -27,7 +27,7 @@ resumen = "Define las «fichas» que viajan entre las etapas. Todas las etapas h
 "Descarga" = "El ZIP de una empresa listo para leer. Si vino por internet trae los datos adentro; si está dentro del ZIP grande del disco, trae solo «dónde encontrarlo», para no mandarle cientos de megas a cada {proceso}."
 "Fallido" = "Registro de una descarga que no se pudo hacer ni después de todos los reintentos: qué dirección, por qué falló (por ejemplo «timeout» o «http_503») y cuántas veces se intentó."
 "Comercio" = "Una sucursal: su identificador, la cadena a la que pertenece, nombre, dirección, localidad, provincia y coordenadas."
-"FilaPrecio" = "Una línea de precios tal como viene del archivo de SEPA, todavía como texto y sin limpiar."
+"FilaPrecio" = "Una línea de precios tal como viene del archivo de SEPA, todavía como texto y sin limpiar. Incluye el {precio de referencia} de la cadena, que se usa solo para confirmar packs."
 "FilaNormalizada" = "Una línea de precios ya limpia: precios como números, presentación llevada a kg, litros o unidades, y el código del producto ya definido."
 "FilaNormalizada.precio_por_unidad" = "Calcula cuánto cuesta el kilo, el litro o la unidad (usa el precio de promoción si hay). Si no se conoce el tamaño del producto, no devuelve nada."
 "contador_etapa" = "Crea un {contador} con el formato que usan todas las etapas: cuántas cosas entraron, cuántas salieron y cuántas se descartaron y por qué motivo."
@@ -92,7 +92,9 @@ resumen = "Limpia cada fila de precios: convierte textos en números, lleva la p
 
 [modulos."canasta/pipeline/normalizacion.py".funciones]
 "unidad_base" = "Traduce la forma en que la cadena escribió la unidad («Kg», «gr.», «Lts» y más de 30 variantes) a una unidad base y un factor. Por ejemplo, «gr» es kg con factor 0,001."
-"extraer_presentacion" = "Averigua el tamaño del producto en unidad base. Primero lo busca en la descripción (por ejemplo «X 500 GRS») con una {expresión regular}, porque algunas cadenas cargan mal los campos numéricos; si no lo encuentra, usa esos campos."
+"extraer_presentacion" = "Averigua el tamaño del producto en unidad base. Busca en este orden: el peso o volumen escrito en la descripción (por ejemplo «X 500 GRS», con una {expresión regular}, porque algunas cadenas cargan mal los campos numéricos), el peso o volumen de los campos, la cantidad de unidades de la descripción («X 30 UNI») y, por último, las unidades de los campos."
+"_de_descripcion" = "Busca un tamaño en la descripción. Si encuentra un {pack} («6 X 50 GRS»), usa el total (300 g) solo si lo confirman los campos o el {precio de referencia}; si no, usa el tamaño de una unidad (50 g). Así «LATITUD 33 X 750 CC», que es una botella, no se toma por 33 botellas."
+"cantidades_de_referencia" = "Calcula la cantidad que implica el {precio de referencia} de la cadena: precio de lista dividido precio de referencia. Como las cadenas lo informan de dos maneras distintas, devuelve las dos lecturas posibles."
 "codigo_producto" = "Decide con qué código se identifica el producto. Si tiene un {EAN} real se usa ese, y así el mismo producto se reconoce en todas las cadenas; si no, se arma un código propio de la empresa."
 "normalizar_fila" = "Normaliza una fila: valida el precio de lista, usa la promoción solo si es menor que el precio de lista, y calcula el código y la presentación. Si el precio no sirve, devuelve el motivo del descarte."
 "normalizar_lote" = "Normaliza un lote entero y devuelve las filas limpias y su contador. Es la unidad de trabajo que se manda a los {procesos|proceso}."
@@ -118,7 +120,7 @@ resumen = "El único lugar del sistema que escribe en la base. Usa {UPSERT} para
 "Escritor.empresa" = "Envuelve el guardado de una empresa ({context manager}). Si algo falla, deshace la transacción en curso ({rollback}) y limpia la caché; si sale bien, confirma si ya se juntaron suficientes filas."
 "Escritor.confirmar" = "Hace el {commit} (guarda definitivamente) si se juntaron suficientes filas, o siempre si se lo fuerza. Se llama al final, antes de cerrar la base."
 "Escritor.guardar_comercios" = "Guarda o actualiza las sucursales de una empresa."
-"Escritor.guardar_lote" = "Guarda un lote de precios. Primero se asegura de que cada producto exista (si dos cadenas lo describen distinto, gana la sucursal de identificador menor, para que el resultado no dependa del orden de llegada) y después guarda los precios."
+"Escritor.guardar_lote" = "Guarda un lote de precios. Primero se asegura de que cada producto exista (si dos cadenas lo describen distinto, gana la sucursal de identificador menor, para que el resultado no dependa del orden de llegada; esa misma sucursal también lo actualiza, así que reingestar aplica las correcciones) y después guarda los precios."
 
 [modulos."canasta/pipeline/secuencial.py"]
 titulo = "Modo secuencial"
@@ -135,12 +137,13 @@ resumen = "Organiza la ingesta como una línea de montaje: un productor consigue
 [modulos."canasta/pipeline/coordinador.py".funciones]
 "_inicializar_proceso" = "Se ejecuta al arrancar cada proceso del {pool de procesos}: le indica que ignore Ctrl+C (eso lo maneja el proceso principal) y espera en una {barrera} a que todos estén listos. Evita que un Ctrl+C durante el arranque rompa el pool."
 "_listo" = "Tarea vacía. Sirve solo para obligar al pool a arrancar todos sus procesos antes de empezar."
+"_crear_pool" = "Crea el {pool de procesos} con su {barrera} de arranque."
 "_arrancar_pool" = "Arranca todos los procesos del pool mandándole una tarea vacía a cada uno y esperando que terminen."
 "_producir" = "El productor: pone en la primera cola las empresas del ZIP o las que va descargando del servidor. Si se pidió parar, deja de producir. Al final pone un {centinela} FIN por cada procesador."
 "_procesar" = "Un procesador: toma empresas de la primera cola, manda cada una a un proceso del pool (procesar_empresa) y pone el resultado en la segunda cola. Cuando recibe FIN, le pasa un FIN al escritor y termina."
 "_cerrar" = "Al terminar, confirma lo pendiente y cierra la base. Corre en el {hilo} del escritor."
 "_escribir" = "El escritor: toma resultados de la segunda cola y los guarda en su hilo propio (porque SQLite hace esperar al que escribe). Suma los contadores al reporte. Termina cuando recibió un FIN de cada procesador."
-"ejecutar_async" = "Arma y corre toda la línea de montaje: crea las colas, el hilo del escritor y el pool, lanza todas las tareas juntas con un {TaskGroup} y, pase lo que pase, cierra todo en orden y devuelve el reporte."
+"ejecutar_async" = "Arma y corre toda la línea de montaje: crea las colas, el hilo del escritor y el pool, lanza todas las tareas juntas con un {TaskGroup} y, pase lo que pase, cierra todo en orden y devuelve el reporte. Si el pool no logra arrancar (en Windows a veces muere un proceso al iniciar), lo descarta y crea otro, hasta 3 veces: todavía no se procesó nada, así que no se pierde ni se repite trabajo."
 "ejecutar" = "La puerta de entrada al modo concurrente. Arranca el {event loop} y cambia lo que hace Ctrl+C: el primero pide un apagado ordenado; el segundo corta en el acto."
 "ejecutar.principal" = "{Corrutina|corrutina} principal: instala el manejo de Ctrl+C, corre la ingesta y al final le devuelve a Ctrl+C su comportamiento normal."
 "ejecutar.principal.al_interrumpir" = "Lo que pasa al apretar Ctrl+C ({señal}): la primera vez avisa y activa el {evento} «parar»; la segunda vez corta sin esperar."
@@ -267,6 +270,8 @@ pendiente = "T21"
 
 
 [glosario]
+"pack" = "Varias unidades iguales vendidas juntas, escrito «6 X 50 GRS»: 6 unidades de 50 g, 300 g en total."
+"precio de referencia" = "Precio por kilo, litro o unidad que la cadena informa en SEPA junto al precio de lista. Dividiendo uno por otro se obtiene la cantidad del envase."
 "desvío estándar" = "Cuánto se alejan en promedio las repeticiones de una medición entre sí. Si es chico, la medición es confiable."
 "eficiencia" = "{speedup} dividido la cantidad de trabajadores. 1 significa que cada trabajador agregado rinde completo; menos de 1, que hay pérdidas."
 "GIL" = "Candado interno de Python que deja ejecutar código Python a un solo {hilo} por vez. Por eso los hilos sirven para esperar, pero no para calcular en paralelo."

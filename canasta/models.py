@@ -76,6 +76,10 @@ class FilaPrecio:
     precio_lista: str
     precio_promo: str
     fecha: str               # ISO, AAAA-MM-DD
+    # Precio de referencia que calcula la cadena (p. ej. $/kg). Solo sirve para confirmar packs.
+    precio_referencia: str = ""
+    cantidad_referencia: str = ""
+    unidad_referencia: str = ""
 
 
 @dataclass(slots=True)

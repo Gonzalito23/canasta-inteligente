@@ -29,6 +29,27 @@ def test_descripcion_no_depende_del_orden(tmp_path):
     assert _escribir_en_orden(tmp_path / "2.db", [b, a]) == ("FIDEOS X 500 GRS", "9-1-1")
 
 
+def test_reingestar_corrige_el_producto(tmp_path):
+    """Si cambia la normalización (por ejemplo, un pack mal calculado), volver a correr la ingesta
+    sobre la misma base actualiza el producto: la misma sucursal de origen vuelve a mandar."""
+    db = tmp_path / "c.db"
+    init_db(db)
+    for cantidad in (0.002, 0.04):     # "INFUSION 20X2GR": primero mal, después bien
+        con = conectar(db)
+        e = Escritor(con)
+        e.guardar_comercios([Comercio("9-1-1", "A", "x"), Comercio("9-1-2", "A", "y")])
+        # Llega primero otra sucursal de la cadena (origen mayor) y después la de origen.
+        for comercio in ("9-1-2", "9-1-1"):
+            f = _fila(comercio, "INFUSION LIMON 20X2GR")
+            f.cantidad = cantidad
+            e.guardar_lote([f])
+        e.confirmar()
+        con.close()
+    con = conectar(db)
+    assert con.execute("SELECT cantidad, origen FROM producto").fetchone() == (0.04, "9-1-1")
+    con.close()
+
+
 def _precios_confirmados(db) -> int:
     """Lo que ve otra conexión: solo lo que ya tuvo commit."""
     otra = sqlite3.connect(db)

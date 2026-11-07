@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 import time
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import pytest
@@ -128,4 +129,36 @@ def test_indice_caido_termina_con_mensaje(tmp_path):
     with pytest.raises(RuntimeError, match="python -m mock_server"):
         coordinador.ejecutar(Fuente.mock("http://127.0.0.1:9"), tmp_path / "c.db", procesos=1,
                              descargas=ConfigDescargas(timeout=1))
+    assert multiprocessing.active_children() == []
+
+
+def test_reintenta_si_el_pool_no_arranca(sepa_zip, tmp_path, monkeypatch, caplog):
+    """En Windows, a veces un proceso del pool muere al arrancar (WinError 6 en la cola de tareas),
+    sobre todo la primera vez después de cambiar el código. Como todavía no se procesó nada,
+    se descarta ese pool y se crea otro."""
+    real, llamadas = coordinador._arrancar_pool, []
+
+    async def falla_la_primera_vez(pool, procesos):
+        llamadas.append(pool)
+        if len(llamadas) == 1:
+            raise BrokenProcessPool("simulado")
+        await real(pool, procesos)
+
+    monkeypatch.setattr(coordinador, "_arrancar_pool", falla_la_primera_vez)
+    r = coordinador.ejecutar(Fuente.archivo(sepa_zip), tmp_path / "c.db", zona=Zona(), procesos=2)
+    assert verificar_conteo(r) and not r.interrumpido
+    assert len(llamadas) == 2 and llamadas[0] is not llamadas[1]
+    assert "no arrancó" in caplog.text
+    assert multiprocessing.active_children() == []
+    s = secuencial.ejecutar(Fuente.archivo(sepa_zip), tmp_path / "s.db", zona=Zona())
+    assert _huella(tmp_path / "s.db") == _huella(tmp_path / "c.db")
+
+
+def test_si_el_pool_nunca_arranca_termina_con_error(sepa_zip, tmp_path, monkeypatch):
+    async def siempre_falla(pool, procesos):
+        raise BrokenProcessPool("simulado")
+
+    monkeypatch.setattr(coordinador, "_arrancar_pool", siempre_falla)
+    with pytest.raises(BrokenProcessPool):
+        coordinador.ejecutar(Fuente.archivo(sepa_zip), tmp_path / "c.db", zona=Zona(), procesos=1)
     assert multiprocessing.active_children() == []
