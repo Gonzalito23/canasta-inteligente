@@ -323,6 +323,17 @@ resumen = "Mide qué tan bien acierta el {matching} (RF-5.4): arma una muestra d
 "evaluar" = "Compara lo que dice el matching con las etiquetas: cuenta aciertos y errores ({matriz de confusión}) y calcula {precisión} y {recall}."
 "main" = "Con «generar» arma la muestra; con «evaluar» muestra la precisión y el recall para varios umbrales y los guarda en matching_umbral.csv."
 
+[modulos."benchmarks/problema_ctrl_c.py"]
+titulo = "T19: un problema real, antes y después"
+resumen = "Provoca un problema real del proyecto y muestra cómo quedó resuelto: en Windows, Ctrl+C le llega también a los {procesos|proceso} del {pool de procesos}, que morían en el acto y dejaban la ingesta con error. Interrumpe la ingesta del {mock} con la {señal} de verdad, con el pool de antes y con el de ahora, y guarda t19_ctrl_c.csv. Lo explica docs/problema-real.md."
+
+[modulos."benchmarks/problema_ctrl_c.py".funciones]
+"_pool_sin_inicializador" = "Arma el pool como era antes de la corrección: sus procesos no ignoran Ctrl+C."
+"ingesta" = "Corre la ingesta de la línea de comandos; en el caso «antes», con el pool sin la corrección (solo dentro de este script: el código del proyecto no cambia)."
+"interrumpir" = "Una corrida: lanza la ingesta en otro programa, le manda Ctrl+Break cuando ya está descargando y anota cómo terminó: código de salida, si se rompió el pool, si el conteo cuadró, cuántos precios se guardaron y si la base quedó sana."
+"correr" = "Hace tres corridas de cada caso y guarda la tabla."
+"main" = "Corre el experimento y muestra cada corrida; con --caso (uso interno) corre la ingesta interrumpible."
+
 [modulos."benchmarks/run_all.py"]
 titulo = "Mediciones: script único"
 resumen = "Regenera todos los experimentos con un solo comando: «python benchmarks/run_all.py». Corre E1 a E4; E5 a E7 se agregan en T20."
