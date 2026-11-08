@@ -7,11 +7,21 @@ def pesos(x: float) -> str:
     return "$" + f"{x:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
 
 
+# SEPA informa algunas banderas sin la empresa ("Market"): se muestran con el nombre que conoce la gente.
+_NOMBRES_CADENA = {"Market": "Carrefour Market"}
+
+
+def nombre_cadena(cadena: str) -> str:
+    """El nombre de la cadena para mostrar: "Market" -> "Carrefour Market"; las demás, igual."""
+    return _NOMBRES_CADENA.get(cadena, cadena)
+
+
 def nombre_sucursal(comercio: Comercio) -> str:
     """"Hipermercado Carrefour Mar del Plata"; sin repetir la cadena si ya está en el nombre."""
-    if comercio.cadena.lower() in comercio.nombre.lower():
+    cadena = nombre_cadena(comercio.cadena)
+    if cadena.lower() in comercio.nombre.lower():
         return comercio.nombre
-    return f"{comercio.cadena} {comercio.nombre}"
+    return f"{cadena} {comercio.nombre}"
 
 
 def presentacion(cantidad: float | None, unidad: str | None) -> str:

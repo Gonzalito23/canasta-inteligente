@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field, model_validator
 from canasta import consultas
 from canasta.config import ATRIBUCION, AVISO_PRECIOS, COSTO_FIJO, DB_PATH, K_COMERCIOS, K_MAXIMO, M_CANDIDATAS
 from canasta.db.conexion import conectar
-from canasta.formato import direccion, nombre_sucursal, pesos, presentacion
+from canasta.formato import direccion, nombre_cadena, nombre_sucursal, pesos, presentacion
 from canasta.models import OpcionCompra, ResultadoOptimizacion
 from canasta.optimizador.cargador import SUGERENCIAS, IndiceProductos
 from canasta.optimizador.servicio import optimizar_lista, optimizar_productos
@@ -131,7 +131,7 @@ def crear_app(db_path: Path = DB_PATH) -> FastAPI:
             "fechas": r["fechas"], "sucursales": r["sucursales"], "productos": r["productos"],
             "precios": r["precios"],
             "vinculados": {"productos": r["vinculados"][0], "grupos": r["vinculados"][1]},
-            "por_cadena": [{"cadena": c, "sucursales": s, "productos": p, "precios": n}
+            "por_cadena": [{"cadena": nombre_cadena(c), "sucursales": s, "productos": p, "precios": n}
                            for c, s, p, n in r["por_cadena"]],
         }
 
@@ -147,7 +147,7 @@ def crear_app(db_path: Path = DB_PATH) -> FastAPI:
             "producto_id": r.producto_id, "descripcion": r.descripcion, "marca": r.marca,
             "presentacion": r.presentacion, "minimo": r.minimo, "maximo": r.maximo, "cadenas": r.cadenas,
             "por_unidad": None if r.por_unidad is None else round(r.por_unidad, 2),
-            "detalle": [{"cadena": d.cadena, "sucursal": d.sucursal, "precio": d.precio} for d in r.detalle],
+            "detalle": [{"cadena": nombre_cadena(d.cadena), "sucursal": d.sucursal, "precio": d.precio} for d in r.detalle],
         } for r in resultados]
 
     @app.get("/sugerencias")

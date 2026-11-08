@@ -193,6 +193,7 @@ resumen = "Cómo se muestran importes y sucursales. Lo usan la línea de comando
 
 [modulos."canasta/formato.py".funciones]
 "pesos" = "Escribe un importe en formato argentino: «$1.234,56»."
+"nombre_cadena" = "El nombre de la cadena para mostrar. SEPA informa algunas banderas sin la empresa («Market»), y se muestran con el nombre que conoce la gente («Carrefour Market»)."
 "nombre_sucursal" = "Arma el nombre de una sucursal para mostrar, sin repetir la cadena si ya está en el nombre: «Hipermercado Carrefour Mar del Plata»."
 "presentacion" = "Muestra el tamaño de forma amigable: «500 g» en vez de «0,5 kg», «750 ml» en vez de «0,75 l»."
 "direccion" = "Arma la dirección de una sucursal: calle y localidad, si la informa."

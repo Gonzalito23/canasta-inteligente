@@ -7,7 +7,7 @@ from canasta.config import (
     ATRIBUCION, AVISO_PRECIOS, CENTRO, COSTO_FIJO, DATA_DIR, DB_PATH, K_COMERCIOS, K_MAXIMO, M_CANDIDATAS, MOCK_URL,
     N_PROCESOS, NIVEL_LOG, RADIO_KM, UMBRAL_SIMILITUD, ConfigDescargas,
 )
-from canasta.formato import direccion, nombre_sucursal, pesos
+from canasta.formato import direccion, nombre_cadena, nombre_sucursal, pesos
 from canasta.models import Fuente
 from canasta.zona import Zona
 
@@ -214,7 +214,7 @@ def _imprimir_resumen(r: dict) -> None:
     print(f"Vinculados por similitud: {r['vinculados'][0]} productos en {r['vinculados'][1]} grupos\n")
     print(f"{'Cadena':<45} {'Sucursales':>10} {'Productos':>10} {'Precios':>10}")
     for cadena, suc, prod, prec in r["por_cadena"]:
-        print(f"{cadena[:45]:<45} {suc:>10} {prod:>10} {prec:>10}")
+        print(f"{nombre_cadena(cadena)[:45]:<45} {suc:>10} {prod:>10} {prec:>10}")
 
 
 def _imprimir_busqueda(resultados: list, detalle: bool) -> None:
@@ -228,5 +228,5 @@ def _imprimir_busqueda(resultados: list, detalle: bool) -> None:
               f"{pesos(r.maximo):>12} {r.cadenas:>8} {por_unidad:>12}")
         if detalle:
             for d in r.detalle:
-                print(f"    {d.cadena[:30]:<30} {d.sucursal[:28]:<28} {pesos(d.precio):>12}")
+                print(f"    {nombre_cadena(d.cadena)[:30]:<30} {d.sucursal[:28]:<28} {pesos(d.precio):>12}")
             print()
