@@ -148,6 +148,17 @@ class ItemResuelto:
     unidad: str | None
 
 
+@dataclass(slots=True, frozen=True)
+class Sugerencia:
+    """Un producto que se ofrece mientras se escribe la lista (la web), con lo que ayuda a elegir."""
+    codigo: str
+    descripcion: str
+    cantidad: float | None
+    unidad: str | None
+    cadenas: int               # cadenas que lo venden (su grupo del matching entero)
+    desde: float               # el precio efectivo más barato entre las sucursales
+
+
 @dataclass(slots=True)
 class Canasta:
     """Entrada del optimizador: liviana y sin conexión a la base, para poder mandarla a procesos.

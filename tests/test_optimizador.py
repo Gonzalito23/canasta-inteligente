@@ -270,3 +270,40 @@ def test_cli_optimizar_lista_inexistente(tmp_path):
 def test_cli_optimizar_nada_encontrado(base, tmp_path, capsys):
     with pytest.raises(SystemExit, match="ningún ítem"):
         _optimizar_cli(base, tmp_path, capsys, lista="unicornio\n")
+
+
+# --- Sugerencias mientras se escribe y optimizar por producto (la web) ---------------------------
+
+def test_sugerir_empieza_por_lo_que_venden_mas_cadenas(base):
+    from canasta.optimizador.cargador import IndiceProductos
+    s = IndiceProductos.desde(base).sugerir("le")
+    assert s[0].codigo == "7790000000011" and s[0].cadenas == 3 and s[0].desde == 1300   # promo de Carrefour
+    assert s[-1].descripcion == "AZÚCAR LEDESMA X 1 KG"       # "ledesma" empieza con "le", pero no la descripción
+
+
+def test_sugerir_se_afina_con_cada_letra(base):
+    from canasta.optimizador.cargador import IndiceProductos
+    indice = IndiceProductos.desde(base)
+    assert len(indice.sugerir("leche")) == 3
+    assert [s.descripcion for s in indice.sugerir("leche cas")] == ["LECHE ENTERA CASANTO 1 L"]
+    assert [s.codigo for s in indice.sugerir("leche entera 500 ml")] == ["7790000000035"]
+    assert indice.sugerir("") == [] and indice.sugerir("unicornio") == []
+
+
+def test_sugerir_muestra_una_vez_cada_grupo(base):
+    """Los dos tomates (Vea y Coto) son un grupo del matching: una sola sugerencia, con el precio
+    más barato del grupo y las dos cadenas."""
+    from canasta.optimizador.cargador import IndiceProductos
+    s = IndiceProductos.desde(base).sugerir("tomat")
+    assert len(s) == 1 and s[0].cadenas == 2 and s[0].desde == 1800
+
+
+def test_optimizar_por_productos_elegidos(base):
+    """Los mismos tres productos que en test_cargar_canasta_y_optimizar, elegidos por código: el
+    tomate por el código de Vea, que está en el grupo de Coto."""
+    from canasta.optimizador.servicio import optimizar_productos
+    r = optimizar_productos(base, [("7790000000011", 2), ("7790000000059", 1), ("9:0000000000373", 1),
+                                   ("0000000000000", 1)], k=2)
+    assert r.mejor.sucursales == ("10-1-1", "12-1-1") and r.mejor.total == pytest.approx(5600)
+    assert r.mejor.detalle[0].item.item == ItemLista("LECHE ENTERA SERENISIMA 1 L", 2)
+    assert r.no_encontrados == [ItemLista("0000000000000", 1)]

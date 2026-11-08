@@ -15,3 +15,6 @@ benchmarks/resultados/*
 # Archivos temporales de Word/LibreOffice
 .~lock.*#
 ~$*
+
+# Trabajo de la skill de diseño (historiales, capturas, perfiles de Chrome)
+.taste-skill/

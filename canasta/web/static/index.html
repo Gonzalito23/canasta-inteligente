@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="es" data-type="software" data-radius="round" data-ground="sand" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Canasta Inteligente: comparador de súper en Mar del Plata y Batán</title>
+<meta name="description" content="Escribí tu lista de compras y mirá en qué supermercado de Mar del Plata o Batán te sale más barata, con los precios que las cadenas informan a SEPA.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Canasta Inteligente: comparador de súper en Mar del Plata y Batán">
+<meta property="og:description" content="Dónde conviene comprar tu lista en Mar del Plata y Batán, con precios de 54 sucursales.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f8f8f8">
+<!-- <link rel="canonical" href="https://[el dominio, cuando exista]/"> -->
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..700&family=Funnel+Sans:wght@400..600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #f8f8f8; --p-surface: #eeeeee; --p-ink: #0a0a0a; --p-muted: #6a6a6a;
+  --p-accent: #1f6b3a; --p-accent-ink: #ffffff; --p-action: #1f6b3a; --p-action-ink: #ffffff;
+  --p-inv-bg: #0a0a0a; --p-inv-surface: #171717; --p-inv-ink: #f8f8f8; --p-inv-muted: #939393;
+  --p-inv-accent: #1f6b3a; --p-inv-accent-ink: #ffffff; --p-inv-action: #1f6b3a; --p-inv-action-ink: #ffffff;
+  --font-display: "Funnel Display", system-ui, sans-serif;
+  --font-text: "Funnel Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.03em;
+  --display-tracking-xl: -0.04em;
+  --ly-scale: 0.98;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/search/fragment.css">
+<link rel="stylesheet" href="assets/diagrams/diagram.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/counter-rolls/moment.js">
+<!-- page CSS: solo lo que va dentro de un visual (la ventana de la herramienta y las piezas de las
+     tarjetas) y el --p-h de las tarjetas -->
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- type: software (site-kind software): comparador de precios de supermercados, gratis, para
+     Mar del Plata y Batán.
+     deal: hero centred, nav nav-mega, close close-word, footer footer-statement, rhythm dark-band,
+     buttons solid, mark wordmark, ground sand; palette mint-pink-accounts (un fondo blanquecino de
+     lista de compras y el verde del ahorro), type funnel, radius round (herramienta para el público);
+     effect painterly-landscape en la ventana de la portada; card ground gradient-mesh;
+     grounds: pick.mjs dio bg-band (lista) y bg-mist (cifras), sin usar: centran el contenido y le
+     cambian el relleno y el alto a la sección, y rompían la regla de una sección por pantalla.
+     moments: counter-rolls en #cifras (las cifras reales de la base ruedan una vez al aparecer).
+     Se repartieron dos momentos (counter-rolls, marquee-row); la página tiene siete secciones,
+     menos de las ocho que pide el segundo, así que queda uno.
+     screens at 1440: hero 1, lista 1, ahorro 2, datos 1, cifras 1, preguntas 1, footer 1. -->
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Ir al contenido</a>
+    <a class="nav__logo" href="#top">Canasta Inteligente</a>
+    <nav class="nav__links" aria-label="Principal">
+      <div class="nav__item"><a class="nav__link" href="#lista">Lista</a></div>
+      <div class="nav__item"><a class="nav__link" href="#ahorro">Ahorro</a></div>
+      <div class="nav__item">
+        <a class="nav__link" href="#datos">Datos <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Datos</p>
+              <a href="#cifras">Cifras<span>Sucursales, productos y precios</span></a>
+              <a href="/docs">API<span>Para usarlo desde otro programa</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Ayuda</p>
+              <a href="#preguntas">Preguntas<span>Faltantes, fechas y zona</span></a>
+              <a href="/formulario">Sin JavaScript<span>La misma consulta en texto</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="#datos">
+              <div class="panel">
+                <div class="stage stage--fade-br"><div class="at-corner" style="--ax:24px;--ay:24px">
+                  <div class="ui ui-panel menu-sepa" role="img" aria-label="El archivo SEPA del 28 de octubre de 2026, con 16 empresas">
+                    <div class="ui-head"><span class="ui-title">sepa_miercoles.zip</span><span class="ui-spacer"></span><span class="ui-chip ui-chip--plain">28 oct</span></div>
+                    <ul class="menu-sepa__rows"><li><span>Empresas</span><b>16</b></li><li><span>Con sucursales en la zona</span><b>6</b></li><li><span>Filas leídas</span><b>10.758.426</b></li></ul>
+                  </div>
+                </div></div>
+              </div>
+              <span class="t-card">Archivo del 28 de octubre</span>
+              <span class="t-small muted">De la Secretaría de Comercio</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#preguntas">Preguntas</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="#lista">Armar mi lista</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menú">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text">
+      <div class="hero__c">
+        <a class="pill" href="#datos"><span>Precios del 28 de octubre de 2026</span><span class="muted">54 sucursales</span></a>
+        <h1 id="hero-h">Precios de súper en Mar del Plata</h1>
+        <p class="hero__lead">Escribí lo que vas a comprar y te decimos en qué supermercado de Mar del Plata o Batán, o en qué combinación de hasta tres, te sale más barato.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="#lista">Armar mi lista</a><a class="btn btn--secondary" href="#datos">Ver la fuente de datos</a></div>
+      </div>
+      <div class="hero__window" data-fx="painterly-landscape" data-fx-seed="7" role="img" aria-label="El buscador de Canasta Inteligente: al escribir vaini sugiere vainillas Pozo y Bimbo con su precio más bajo">
+        <div class="ly-piece">
+          <div class="ui ui-panel ui-search" data-ui="search" data-ui-loop data-ui-opts='{"queries":[{"q":"va","rows":[["<svg class=\"ui-icon\" viewBox=\"0 0 16 16\"><path d=\"M2.5 6h11l-1.2 7h-8.6z\"/><path d=\"m5.5 6 2.5-3.5L10.5 6\"/></svg>","<b>Va</b>inillas Pozo x 80 g","6 cadenas · $1.145"],["<svg class=\"ui-icon\" viewBox=\"0 0 16 16\"><path d=\"M2.5 6h11l-1.2 7h-8.6z\"/><path d=\"m5.5 6 2.5-3.5L10.5 6\"/></svg>","<b>Va</b>inillas Pozo x 148 g","5 cadenas · $1.999,99"],["<svg class=\"ui-icon\" viewBox=\"0 0 16 16\"><path d=\"M2.5 6h11l-1.2 7h-8.6z\"/><path d=\"m5.5 6 2.5-3.5L10.5 6\"/></svg>","<b>Va</b>cío novillito x kg","4 cadenas · $17.990"]]},{"q":"vainillas bim","rows":[["<svg class=\"ui-icon\" viewBox=\"0 0 16 16\"><path d=\"M2.5 6h11l-1.2 7h-8.6z\"/><path d=\"m5.5 6 2.5-3.5L10.5 6\"/></svg>","<b>Vainillas Bim</b>bo x 148 g","4 cadenas · $2.919"],["<svg class=\"ui-icon\" viewBox=\"0 0 16 16\"><path d=\"M2.5 6h11l-1.2 7h-8.6z\"/><path d=\"m5.5 6 2.5-3.5L10.5 6\"/></svg>","<b>Vainillas Bim</b>bo x 444 g","4 cadenas · $7.885"]]}]}'>
+            <div class="ui-search__field">
+              <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+              <span class="ui-search__q"><span data-search-q>vaini</span><i class="ui-search__caret"></i></span>
+              <kbd class="ui-search__kbd">54 sucursales</kbd>
+            </div>
+            <div class="ui-search__group">Productos</div>
+            <ul class="ui-search__list" data-search-list>
+              <li class="ui-search__row is-sel"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M2.5 6h11l-1.2 7h-8.6z"/><path d="m5.5 6 2.5-3.5L10.5 6"/></svg></span><span class="ui-search__t"><b>Vaini</b>llas Pozo x 80 g</span><span class="ui-search__m">6 cadenas · $1.145</span></li>
+              <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M2.5 6h11l-1.2 7h-8.6z"/><path d="m5.5 6 2.5-3.5L10.5 6"/></svg></span><span class="ui-search__t"><b>Vaini</b>llas Pozo x 148 g</span><span class="ui-search__m">5 cadenas · $1.999,99</span></li>
+              <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M2.5 6h11l-1.2 7h-8.6z"/><path d="m5.5 6 2.5-3.5L10.5 6"/></svg></span><span class="ui-search__t"><b>Vaini</b>llas Pozo x 480 g</span><span class="ui-search__m">4 cadenas · $6.300</span></li>
+              <li class="ui-search__row"><span class="ui-search__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M2.5 6h11l-1.2 7h-8.6z"/><path d="m5.5 6 2.5-3.5L10.5 6"/></svg></span><span class="ui-search__t"><b>Vaini</b>llas Bimbo x 148 g</span><span class="ui-search__m">4 cadenas · $2.919</span></li>
+            </ul>
+            <div class="ui-search__foot"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd> para moverte</span><span><kbd>Enter</kbd> para agregar</span></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="lista" aria-labelledby="lista-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 class="span-5" id="lista-h">Tu lista, comparada en 54 sucursales</h2>
+        <div class="span-6 start-7 stack-4">
+          <p>Buscá cada producto, elegilo y ajustá la cantidad. El total se vuelve a calcular solo, con el precio de cada producto en cada sucursal.</p>
+          <a class="link" href="#ahorro">Ver cómo se elige cada sucursal</a>
+        </div>
+      </div>
+      <div class="ui app fill" data-app>
+        <div class="app__pane app__pane--list">
+          <div class="buscador">
+            <div class="app-head"><label class="ui-title" for="buscar">Agregá productos a tu lista</label><span class="ui-spacer"></span><span class="ui-meta" data-cuenta>8 productos</span></div>
+            <div class="buscador__campo">
+              <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+              <input id="buscar" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugerencias" autocomplete="off" spellcheck="false" placeholder="vainillas, yerba, leche entera 1 l">
+            </div>
+            <ul class="sugerencias" id="sugerencias" role="listbox" aria-label="Productos sugeridos" hidden></ul>
+          </div>
+          <details class="lista-items" open data-plegable>
+          <summary data-resumen>Ver los 8 productos de tu lista</summary>
+          <ul class="items" data-items aria-label="Productos de tu lista">
+            <li class="item" data-codigo="7790742192301"><span class="item__nombre">LECHE ENTERA 3 ULTRA P CASANTO SACHET X 1LT<small>1 l</small></span><span class="cant"><button type="button" data-menos aria-label="Uno menos de LECHE ENTERA 3 ULTRA P CASANTO SACHET X 1LT">&minus;</button><output>2</output><button type="button" data-mas aria-label="Uno más de LECHE ENTERA 3 ULTRA P CASANTO SACHET X 1LT">+</button></span><button type="button" class="item__quitar" data-quitar aria-label="Quitar LECHE ENTERA 3 ULTRA P CASANTO SACHET X 1LT">&times;</button></li>
+            <li class="item" data-codigo="7790387015317"><span class="item__nombre">YERBA MATE BAJO POLVO MANANITA 4FLEX X 1 KG<small>1 kg</small></span><span class="cant"><button type="button" data-menos aria-label="Uno menos de YERBA MATE BAJO POLVO MANANITA 4FLEX X 1 KG">&minus;</button><output>1</output><button type="button" data-mas aria-label="Uno más de YERBA MATE BAJO POLVO MANANITA 4FLEX X 1 KG">+</button></span><button type="button" class="item__quitar" data-quitar aria-label="Quitar YERBA MATE BAJO POLVO MANANITA 4FLEX X 1 KG">&times;</button></li>
+            <li class="item" data-codigo="7792540250450"><span class="item__nombre">AZUCAR MOLIDA SUPERIOR LEDESMA BOLSA X 1 KG.<small>1 kg</small></span><span class="cant"><button type="button" data-menos aria-label="Uno menos de AZUCAR MOLIDA SUPERIOR LEDESMA BOLSA X 1 KG.">&minus;</button><output>1</output><button type="button" data-mas aria-label="Uno más de AZUCAR MOLIDA SUPERIOR LEDESMA BOLSA X 1 KG.">+</button></span><button type="button" class="item__quitar" data-quitar aria-label="Quitar AZUCAR MOLIDA SUPERIOR LEDESMA BOLSA X 1 KG.">&times;</button></li>
+            <li class="item" data-codigo="7790070431486"><span class="item__nombre">ARROZ LARGO FINO 00000 LUCCHETTI X 1 KG<small>1 kg</small></span><span class="cant"><button type="button" data-menos aria-label="Uno menos de ARROZ LARGO FINO 00000 LUCCHETTI X 1 KG">&minus;</button><output>1</output><button type="button" data-mas aria-label="Uno más de ARROZ LARGO FINO 00000 LUCCHETTI X 1 KG">+</button></span><button type="button" class="item__quitar" data-quitar aria-label="Quitar ARROZ LARGO FINO 00000 LUCCHETTI X 1 KG">&times;</button></li>
+            <li class="item" data-codigo="7790070336385"><span class="item__nombre">FIDEOS SPAGHETTI N7 LUCCHETTI X 500 GRS<small>500 g</small></span><span class="cant"><button type="button" data-menos aria-label="Uno menos de FIDEOS SPAGHETTI N7 LUCCHETTI X 500 GRS">&minus;</button><output>1</output><button type="button" data-mas aria-label="Uno más de FIDEOS SPAGHETTI N7 LUCCHETTI X 500 GRS">+</button></span><button type="button" class="item__quitar" data-quitar aria-label="Quitar FIDEOS SPAGHETTI N7 LUCCHETTI X 500 GRS">&times;</button></li>
+            <li class="item" data-codigo="7790060023684"><span class="item__nombre">ACEITE GIRASOL COCINERO PET X 1.5 LT<small>1.5 l</small></span><span class="cant"><button type="button" data-menos aria-label="Uno menos de ACEITE GIRASOL COCINERO PET X 1.5 LT">&minus;</button><output>1</output><button type="button" data-mas aria-label="Uno más de ACEITE GIRASOL COCINERO PET X 1.5 LT">+</button></span><button type="button" class="item__quitar" data-quitar aria-label="Quitar ACEITE GIRASOL COCINERO PET X 1.5 LT">&times;</button></li>
+            <li class="item" data-codigo="7790742625304"><span class="item__nombre">DULCE DE LECHE CLASICO LA SERENISIMA X 400 GRS<small>400 g</small></span><span class="cant"><button type="button" data-menos aria-label="Uno menos de DULCE DE LECHE CLASICO LA SERENISIMA X 400 GRS">&minus;</button><output>1</output><button type="button" data-mas aria-label="Uno más de DULCE DE LECHE CLASICO LA SERENISIMA X 400 GRS">+</button></span><button type="button" class="item__quitar" data-quitar aria-label="Quitar DULCE DE LECHE CLASICO LA SERENISIMA X 400 GRS">&times;</button></li>
+            <li class="item" data-codigo="7790077000326"><span class="item__nombre">VAINILLAS POZO X 80 GRS<small>80 g</small></span><span class="cant"><button type="button" data-menos aria-label="Uno menos de VAINILLAS POZO X 80 GRS">&minus;</button><output>1</output><button type="button" data-mas aria-label="Uno más de VAINILLAS POZO X 80 GRS">+</button></span><button type="button" class="item__quitar" data-quitar aria-label="Quitar VAINILLAS POZO X 80 GRS">&times;</button></li>
+          </ul>
+          </details>
+        </div>
+        <div class="app__pane app__pane--open">
+          <div class="app-head">
+            <span class="ui-title">Mejor opción</span><span class="ui-spacer"></span>
+            <div class="combinar" role="radiogroup" aria-labelledby="combinar-l">
+              <span class="combinar__l" id="combinar-l">Sucursales</span>
+              <label><input type="radio" name="k" value="1"><span>Una</span></label>
+              <label><input type="radio" name="k" value="2" checked><span>Hasta 2</span></label>
+              <label><input type="radio" name="k" value="3"><span>Hasta 3</span></label>
+            </div>
+          </div>
+          <div class="res" data-resultado aria-live="polite">
+          <p class="res__total">$24.600,00</p>
+          <ol class="res__sucursales">
+            <li><b>1</b>Market Mar del Plata Centro</li>
+            <li><b>2</b>Vea Mar del Plata SM 56</li>
+          </ol>
+          <table class="res__tabla">
+            <thead><tr><th scope="col">Producto</th><th scope="col">Suc.</th><th scope="col">Precio</th><th scope="col">Por kg, l o un</th><th scope="col">Subtotal</th></tr></thead>
+            <tbody>
+              <tr><td>2 x LECHE ENTERA 3 ULTRA P CASANTO SACHET X 1LT</td><td>2</td><td>$1.785,00</td><td>$1.785,00</td><td>$3.570,00</td></tr>
+              <tr><td>1 x YERBA MATE BAJO POLVO MANANITA 4FLEX X 1 KG</td><td>1</td><td>$4.900,00</td><td>$4.900,00</td><td>$4.900,00</td></tr>
+              <tr><td>1 x AZUCAR MOLIDA SUPERIOR LEDESMA BOLSA X 1 KG.</td><td>2</td><td>$1.590,00</td><td>$1.590,00</td><td>$1.590,00</td></tr>
+              <tr><td>1 x ARROZ LARGO FINO 00000 LUCCHETTI X 1 KG</td><td>1</td><td>$2.150,00</td><td>$2.150,00</td><td>$2.150,00</td></tr>
+              <tr><td>1 x FIDEOS SPAGHETTI N7 LUCCHETTI X 500 GRS</td><td>2</td><td>$1.390,00</td><td>$2.780,00</td><td>$1.390,00</td></tr>
+              <tr><td>1 x ACEITE GIRASOL COCINERO PET X 1.5 LT</td><td>1</td><td>$6.090,00</td><td>$4.060,00</td><td>$6.090,00</td></tr>
+              <tr><td>1 x DULCE DE LECHE CLASICO LA SERENISIMA X 400 GRS</td><td>1</td><td>$3.760,00</td><td>$9.400,00</td><td>$3.760,00</td></tr>
+              <tr><td>1 x VAINILLAS POZO X 80 GRS</td><td>1</td><td>$1.150,00</td><td>$14.375,00</td><td>$1.150,00</td></tr>
+            </tbody>
+          </table>
+          <ul class="res__ahorro">
+            <li><b>$729,00</b> menos que la mejor sucursal única</li>
+            <li><b>$3.090,33</b> menos que el promedio de 46 sucursales</li>
+          </ul>
+          <p class="res__estado" role="status" data-estado></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section g2" id="ahorro" aria-labelledby="ahorro-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head">
+          <h2 id="ahorro-h">Calcula el total de tu lista. <span class="muted">En cada sucursal y en cada combinación.</span></h2>
+        </div>
+        <div class="grid">
+          <article class="card card--row card--open span-6 m-nolift">
+            <h3>Compara por kilo y por litro</h3>
+            <p>Cada producto muestra su precio por kilo, litro o unidad, así comparás paquetes de tamaños distintos.</p>
+            <div class="panel" data-fx="gradient-mesh" data-fx-seed="21" data-fx-params='{"drift":0}' data-fx-palette='{"bg":"#d9ccb7","surface":"#e9e0d2","ink":"#2a2622","accent":"#a8794a"}'>
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:420px;--ax:max(24px, 50% - 210px);--ay:48px;--ay-sm:16px">
+                <div class="ui ui-panel pieza-kilo" role="img" aria-label="Yerba mate: la Amanda de 1 kg sale 3.740 pesos el kilo, la más barata por kilo">
+                  <div class="ui-head"><span class="ui-title">Yerba mate</span><span class="ui-spacer"></span><span class="ui-meta">precio más bajo · por kg</span></div>
+                  <ul class="pieza-filas">
+                    <li class="is-mejor"><span>Amanda tradicional <small>1 kg</small></span><span>$3.740</span><b>$3.740</b></li>
+                    <li><span>Mañanita bajo polvo <small>500 g</small></span><span>$1.990</span><b>$3.980</b></li>
+                    <li><span>Amanda tradicional <small>500 g</small></span><span>$2.465</span><b>$4.930</b></li>
+                    <li><span>Mañanita bajo polvo <small>1 kg</small></span><span>$4.900</span><b>$4.900</b></li>
+                  </ul>
+                </div>
+              </div></div>
+            </div>
+          </article>
+          <article class="card card--row card--open span-6 m-nolift">
+            <h3>Combina hasta tres sucursales</h3>
+            <p>Probá con 1, 2 o 3 sucursales: cada producto se compra donde sale más barato.</p>
+            <div class="panel" data-fx="gradient-mesh" data-fx-seed="22" data-fx-params='{"drift":0}' data-fx-palette='{"bg":"#c6d3df","surface":"#d6e0e9","ink":"#25303a","accent":"#3f6a92"}'>
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:420px;--ax:max(24px, 50% - 210px);--ay:48px;--ay-sm:16px">
+                <div class="ui ui-panel pieza-barras" role="img" aria-label="La lista de ejemplo cuesta 25.329 pesos en una sucursal, 24.600 en dos y 24.564 en tres">
+                  <div class="ui-head"><span class="ui-title">Lista de 8 productos</span><span class="ui-spacer"></span><span class="ui-meta">total</span></div>
+                  <ul class="pieza-barras__filas">
+                    <li style="--w:100%"><span>1 sucursal</span><i></i><b>$25.329</b></li>
+                    <li class="is-mejor" style="--w:97.1%"><span>2 sucursales</span><i></i><b>$24.600</b></li>
+                    <li style="--w:97%"><span>3 sucursales</span><i></i><b>$24.564</b></li>
+                  </ul>
+                </div>
+              </div></div>
+            </div>
+          </article>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card card--row card--open span-6 m-nolift">
+          <h3>Avisa lo que falta</h3>
+          <p>Si una sucursal no tiene un producto, se suma su precio más caro en la zona y lo ves marcado.</p>
+          <div class="panel" data-fx="gradient-mesh" data-fx-seed="23" data-fx-params='{"drift":0}' data-fx-palette='{"bg":"#cdd6c6","surface":"#dce3d6","ink":"#262d24","accent":"#6c8e63"}'>
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:420px;--ax:max(24px, 50% - 210px);--ay:48px;--ay-sm:16px">
+              <div class="ui ui-panel pieza-falta" role="img" aria-label="En Cooperativa Obrera Batán falta el azúcar Ledesma de 1 kg y se suman 1.639 pesos">
+                <div class="ui-head"><span class="ui-title">Cooperativa Obrera Batán</span><span class="ui-spacer"></span><span class="ui-chip ui-chip--plain">1 faltante</span></div>
+                <ul class="pieza-filas">
+                  <li><span>Yerba Mañanita <small>1 kg</small></span><span></span><b>$4.900</b></li>
+                  <li class="is-falta"><span>Azúcar Ledesma <small>1 kg</small></span><span>no lo tiene</span><b>+$1.639</b></li>
+                  <li><span>Arroz Lucchetti <small>1 kg</small></span><span></span><b>$2.150</b></li>
+                  <li><span>Aceite Cocinero <small>1,5 l</small></span><span></span><b>$6.090</b></li>
+                </ul>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--row card--open span-6 m-nolift">
+          <h3>Une el mismo producto entre cadenas</h3>
+          <p>Lo que no tiene código de barras, como frutas y carnes, se compara por descripción, marca y tamaño.</p>
+          <div class="panel" data-fx="gradient-mesh" data-fx-seed="24" data-fx-params='{"drift":0}' data-fx-palette='{"bg":"#d9ccb7","surface":"#e9e0d2","ink":"#2a2622","accent":"#a8794a"}'>
+            <div class="dg" data-dg-still data-diagram='{"layout":"fanin","alt":"El tomate perita de Carrefour, Coto y Toledo se une en un solo producto, con precio en 4 cadenas desde 4.999 pesos.","sources":[{"label":"Carrefour","icon":"ui:store","sub":"TOMATE PERITA X KG."},{"label":"Coto","icon":"ui:store","sub":"TOMATE PERITA X KG"},{"label":"Toledo","icon":"ui:store","sub":"TOMATE PERITA"}],"target":{"label":"Tomate perita","icon":"ui:shopping-basket"},"then":{"label":"Desde $4.999","icon":"ui:tag","meta":"4 cadenas"}}'></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="datos" aria-labelledby="datos-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <h2 id="datos-h">Precios que las cadenas informan al Estado</h2>
+          <p class="t-lead">Cada cadena publica sus precios por sucursal en SEPA, el archivo diario de la Secretaría de Comercio. Canasta Inteligente lo lee entero y se queda con Mar del Plata y Batán.</p>
+          <ul class="datos__hechos">
+            <li>Archivo del 28 de octubre de 2026</li>
+            <li>10.758.426 filas leídas por 8 procesos a la vez</li>
+            <li>Licencia CC BY 4.0</li>
+          </ul>
+          <a class="link" href="#preguntas">Ver las preguntas sobre los precios</a>
+        </div>
+        <div class="frame frame--split span-6 start-7">
+          <div class="dg" data-diagram='{"layout":"lanes","alt":"El archivo SEPA se reparte por empresa entre procesos: Toledo, DIA y Disco se leen a la vez.","curve":"curve","input":{"label":"Archivo SEPA","icon":"file:zip","meta":"16 empresas"},"core":{"label":"Ingesta","icon":"python"},"lanes":[{"label":"Toledo","icon":"ui:store","meta":"42.506 precios","done":true},{"label":"DIA","icon":"ui:store","meta":"39.789 precios","done":true},{"label":"Disco","icon":"ui:store","meta":"28.167 precios","done":true}]}'></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="cifras" aria-labelledby="cifras-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="cifras-h">Los precios de 8 cadenas, en un solo lugar. <span class="muted">Del 28 de octubre de 2026.</span></h2>
+      </div>
+      <div class="grid cifras" data-moment="counter-rolls">
+        <div class="span-3"><p class="t-stat">54</p><p class="t-small muted">sucursales en Mar del Plata y Batán</p></div>
+        <div class="span-3"><p class="t-stat">37.395</p><p class="t-small muted">productos con precio</p></div>
+        <div class="span-3"><p class="t-stat">200.957</p><p class="t-small muted">precios cargados</p></div>
+        <div class="span-3"><p class="t-stat">271</p><p class="t-small muted">productos sin código, unidos en 118 grupos</p></div>
+      </div>
+      <div class="grid grid--top cadenas">
+        <ul class="rows span-6">
+          <li><span class="rows__name">Toledo</span><span class="rows__value">20 sucursales</span></li>
+          <li><span class="rows__name">Supermercados DIA</span><span class="rows__value">9 sucursales</span></li>
+          <li><span class="rows__name">Disco</span><span class="rows__value">5 sucursales</span></li>
+          <li><span class="rows__name">Cooperativa Obrera</span><span class="rows__value">5 sucursales</span></li>
+        </ul>
+        <ul class="rows span-6 start-7">
+          <li><span class="rows__name">Vea</span><span class="rows__value">3 sucursales</span></li>
+          <li><span class="rows__name">Market</span><span class="rows__value">2 sucursales</span></li>
+          <li><span class="rows__name">Hipermercado Carrefour</span><span class="rows__value">1 sucursal</span></li>
+          <li><span class="rows__name">Coto</span><span class="rows__value">1 sucursal</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="preguntas" aria-labelledby="preguntas-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-4">
+          <h2 id="preguntas-h">Preguntas</h2>
+          <p class="muted">Sobre los precios, el cálculo y la zona.</p>
+          <a class="link" href="/formulario">Probar la versión sin JavaScript</a>
+        </div>
+        <div class="faq span-6 start-7">
+          <div class="faq__item"><h3>¿De dónde salen los precios?</h3><p>Del archivo SEPA que publica la Secretaría de Comercio con lo que informa cada cadena, bajo licencia CC BY 4.0.</p></div>
+          <div class="faq__item"><h3>¿Son los precios de la góndola?</h3><p>Son los que informan las cadenas. Pueden diferir del cartel o de la caja; si ves una diferencia, vale el de la sucursal.</p></div>
+          <div class="faq__item"><h3>¿Qué pasa si una sucursal no tiene un producto?</h3><p>Se suma el precio más caro de ese producto en la zona, para que la sucursal no parezca más barata, y queda marcado como faltante.</p></div>
+          <div class="faq__item"><h3>¿Qué zona cubre?</h3><p>Las sucursales a 20 km del centro de Mar del Plata: entran Mar del Plata y Batán, Miramar queda afuera.</p></div>
+          <div class="faq__item"><h3>¿Cuesta algo?</h3><p>No. No hace falta registrarse ni dejar un correo.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h">Armá tu lista y compará</h2><p class="t-lead">Gratis, sin cuenta, con los precios del 28 de octubre de 2026.</p></div>
+        <a class="btn btn--primary" href="#lista">Armar mi lista</a>
+      </div>
+      <p class="close__word" aria-hidden="true">Canasta Inteligente</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-6 stack-4">
+          <a class="nav__logo" href="#top">Canasta Inteligente</a>
+          <p class="footer__lede">Comparador de precios de supermercados de Mar del Plata y Batán.</p>
+        </div>
+        <div class="span-2 footer__col"><h3>Herramienta</h3><ul><li><a href="#lista">Lista</a></li><li><a href="#ahorro">Ahorro</a></li><li><a href="/formulario">Sin JavaScript</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Datos</h3><ul><li><a href="#datos">Fuente</a></li><li><a href="#cifras">Cifras</a></li><li><a href="/docs">API</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Ayuda</h3><ul><li><a href="#preguntas">Preguntas</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Canasta Inteligente, proyecto final de Programación Avanzada</span>
+        <div class="socials"></div>
+        <span class="credits">Fuente: SEPA / Precios Claros, Secretaría de Comercio (CC BY 4.0). Precios informados por las cadenas. Python es marca de su dueño.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<nav class="actionbar" aria-label="Acciones rápidas">
+  <a class="btn btn--primary" href="#lista">Armar mi lista</a>
+</nav>
+
+<script type="application/json" id="lista-inicial">[["7790742192301","LECHE ENTERA 3 ULTRA P CASANTO SACHET X 1LT","1 l",2],["7790387015317","YERBA MATE BAJO POLVO MANANITA 4FLEX X 1 KG","1 kg",1],["7792540250450","AZUCAR MOLIDA SUPERIOR LEDESMA BOLSA X 1 KG.","1 kg",1],["7790070431486","ARROZ LARGO FINO 00000 LUCCHETTI X 1 KG","1 kg",1],["7790070336385","FIDEOS SPAGHETTI N7 LUCCHETTI X 500 GRS","500 g",1],["7790060023684","ACEITE GIRASOL COCINERO PET X 1.5 LT","1.5 l",1],["7790742625304","DULCE DE LECHE CLASICO LA SERENISIMA X 400 GRS","400 g",1],["7790077000326","VAINILLAS POZO X 80 GRS","80 g",1]]</script>
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/diagrams/mount.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

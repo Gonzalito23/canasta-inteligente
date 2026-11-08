@@ -13,18 +13,23 @@ Es la única parte del optimizador que lee la base (RNF-1.5). Cada ítem se resu
       menor código (determinista).
 Un producto unido a otros por el matching (tabla `equivalencia`) cuenta como su grupo entero: las
 cadenas se cuentan sobre el grupo y el precio de cada sucursal es el más barato del grupo.
+
+`IndiceProductos` guarda los productos con sus palabras indexadas: resuelve la lista y, en la web,
+sugiere productos mientras se escribe (la última palabra cuenta como el comienzo de una palabra).
 """
+import bisect
 import re
 import sqlite3
 from collections import defaultdict
 from dataclasses import dataclass
 
-from canasta.models import Canasta, Comercio, ItemLista, ItemResuelto
+from canasta.models import Canasta, Comercio, ItemLista, ItemResuelto, Sugerencia
 from canasta.pipeline.matching import normalizar_texto
 from canasta.pipeline.normalizacion import tamano_en_texto
 
 _RE_CANTIDAD_ITEM = re.compile(r"^\s*(\d+)\s*[x×]\s*(.+)$", re.IGNORECASE)
 _TOLERANCIA_TAMANO = 0.01   # "1 l" acepta 0,99 a 1,01 l (redondeos de las cadenas)
+SUGERENCIAS = 8             # cuántas sugerencias muestra la web por búsqueda
 
 
 @dataclass(slots=True, frozen=True)
@@ -38,6 +43,7 @@ class _Producto:
     grupo: str
     cadenas: int                  # del grupo entero
     sucursales: int
+    desde: float                  # el precio efectivo más barato del grupo
 
 
 def leer_lista(texto: str) -> list[ItemLista]:
@@ -66,17 +72,18 @@ def _formas(palabra: str) -> set[str]:
 
 
 def _productos(con: sqlite3.Connection) -> list[_Producto]:
-    """Todos los productos con precio, con las cadenas y sucursales de su grupo."""
+    """Todos los productos con precio, con las cadenas, sucursales y el precio más bajo de su grupo."""
     filas = con.execute("""
         WITH g AS (
             SELECT pr.id, COALESCE(e.grupo, pr.codigo) AS grupo
             FROM producto pr LEFT JOIN equivalencia e ON e.codigo = pr.codigo),
         stats AS (
-            SELECT g.grupo, COUNT(DISTINCT c.cadena) AS cadenas, COUNT(DISTINCT p.comercio_id) AS sucursales
+            SELECT g.grupo, COUNT(DISTINCT c.cadena) AS cadenas, COUNT(DISTINCT p.comercio_id) AS sucursales,
+                   MIN(COALESCE(p.precio_promo, p.precio_lista)) AS desde
             FROM precio p JOIN g ON g.id = p.producto_id JOIN comercio c ON c.id = p.comercio_id
             GROUP BY g.grupo)
         SELECT pr.id, pr.codigo, pr.descripcion, COALESCE(pr.marca, ''), pr.cantidad, pr.unidad,
-               g.grupo, s.cadenas, s.sucursales
+               g.grupo, s.cadenas, s.sucursales, s.desde
         FROM producto pr JOIN g ON g.id = pr.id JOIN stats s ON s.grupo = g.grupo
         ORDER BY pr.codigo""").fetchall()
     return [_Producto(f[0], f[1], f[2], tuple(normalizar_texto(f"{f[2]} {f[3]}").split()), *f[4:]) for f in filas]
@@ -93,51 +100,118 @@ def _indice(productos: list[_Producto]) -> dict[str, set[int]]:
     return indice
 
 
-def _elegir(item: ItemLista, productos: list[_Producto], indice: dict[str, set[int]]) -> _Producto | None:
-    palabras = normalizar_texto(item.texto).split()
-    if not palabras:
-        return None
-    posiciones = set.intersection(*(set().union(*(indice.get(f, set()) for f in _formas(w))) for w in palabras))
-    tamano = tamano_en_texto(item.texto)
-    candidatos = [
-        p for p in (productos[i] for i in posiciones)
-        if tamano is None or (p.unidad == tamano[1] and p.cantidad is not None
+def _del_tamano(p: _Producto, tamano: tuple[float, str] | None) -> bool:
+    """Sin tamaño pedido, cualquiera; con tamaño, el mismo (con la tolerancia de los redondeos)."""
+    return tamano is None or (p.unidad == tamano[1] and p.cantidad is not None
                               and abs(p.cantidad - tamano[0]) <= _TOLERANCIA_TAMANO * tamano[0])
-    ]
-    if not candidatos:
-        return None
-    return min(candidatos, key=lambda p: (-_comienzo(palabras, p.palabras), not set(palabras) <= set(p.palabras),
-                                          -p.cadenas, -p.sucursales, p.codigo))
 
 
-def _comienzo(palabras: list[str], descripcion: tuple[str, ...]) -> int:
+def _comienzo(palabras: list[str], descripcion: tuple[str, ...], prefijo: bool = False) -> int:
     """2 si la descripción empieza con todas las palabras del ítem en orden, 1 si solo con la
-    primera, 0 si no (se aceptan plurales)."""
+    primera, 0 si no (se aceptan plurales; con `prefijo`, la última palabra puede estar a medias)."""
     iguales = 0
-    for palabra, otra in zip(palabras, descripcion):
-        if not _formas(palabra) & _formas(otra):
+    for n, (palabra, otra) in enumerate(zip(palabras, descripcion)):
+        a_medias = prefijo and n == len(palabras) - 1 and otra.startswith(palabra)
+        if not (a_medias or _formas(palabra) & _formas(otra)):
             break
         iguales += 1
     return 2 if iguales == len(palabras) else 1 if iguales else 0
 
 
-def resolver(con: sqlite3.Connection, items: list[ItemLista]) -> tuple[list[ItemResuelto], list[ItemLista]]:
+class IndiceProductos:
+    """Los productos de la base con sus palabras indexadas. Se arma una vez (alrededor de un
+    segundo con 37.000 productos) y después cada búsqueda tarda milisegundos."""
+
+    def __init__(self, productos: list[_Producto]):
+        self.productos = productos
+        self.indice = _indice(productos)
+        self.formas = sorted(self.indice)          # para buscar por el comienzo de una palabra
+
+    @classmethod
+    def desde(cls, con: sqlite3.Connection) -> "IndiceProductos":
+        return cls(_productos(con))
+
+    def _con_palabra(self, palabra: str, prefijo: bool = False) -> set[int]:
+        """Los productos que tienen la palabra (o, con `prefijo`, una que empieza con ella)."""
+        posiciones = set().union(*(self.indice.get(f, set()) for f in _formas(palabra)))
+        if prefijo:
+            i = bisect.bisect_left(self.formas, palabra)
+            while i < len(self.formas) and self.formas[i].startswith(palabra):
+                posiciones |= self.indice[self.formas[i]]
+                i += 1
+        return posiciones
+
+    def _candidatos(self, texto: str, prefijo: bool) -> tuple[list[str], list[_Producto]]:
+        """Los productos con todas las palabras del texto y, si lo dice, su tamaño."""
+        palabras = normalizar_texto(texto).split()
+        if not palabras:
+            return palabras, []
+        posiciones = set.intersection(*(self._con_palabra(w, prefijo and n == len(palabras) - 1)
+                                        for n, w in enumerate(palabras)))
+        tamano = tamano_en_texto(texto)
+        return palabras, [p for p in (self.productos[i] for i in posiciones) if _del_tamano(p, tamano)]
+
+    def elegir(self, item: ItemLista) -> _Producto | None:
+        """El producto de un renglón de la lista, con las preferencias del docstring del módulo."""
+        palabras, candidatos = self._candidatos(item.texto, prefijo=False)
+        if not candidatos:
+            return None
+        return min(candidatos, key=lambda p: (-_comienzo(palabras, p.palabras), not set(palabras) <= set(p.palabras),
+                                              -p.cadenas, -p.sucursales, p.codigo))
+
+    def sugerir(self, texto: str, limite: int = SUGERENCIAS) -> list[Sugerencia]:
+        """Productos para lo que se lleva escrito, uno por grupo del matching: cuantas más letras,
+        menos y más precisos. Primero los que empiezan con lo escrito y los que venden más cadenas."""
+        palabras, candidatos = self._candidatos(texto, prefijo=True)
+        candidatos.sort(key=lambda p: (-_comienzo(palabras, p.palabras, prefijo=True), -p.cadenas,
+                                       -p.sucursales, p.codigo))
+        vistos, sugerencias = set(), []
+        for p in candidatos:
+            if p.grupo in vistos:
+                continue
+            vistos.add(p.grupo)
+            sugerencias.append(Sugerencia(p.codigo, p.descripcion, p.cantidad, p.unidad, p.cadenas, p.desde))
+            if len(sugerencias) == limite:
+                break
+        return sugerencias
+
+
+def resolver(con: sqlite3.Connection, items: list[ItemLista],
+             indice: IndiceProductos | None = None) -> tuple[list[ItemResuelto], list[ItemLista]]:
     """Resuelve cada ítem a un producto. Devuelve los resueltos y los no encontrados (RF-8.2)."""
-    productos = _productos(con)
-    indice = _indice(productos)
+    indice = indice or IndiceProductos.desde(con)
     resueltos, no_encontrados = [], []
     for item in items:
-        if (p := _elegir(item, productos, indice)) is None:
+        if (p := indice.elegir(item)) is None:
             no_encontrados.append(item)
         else:
             resueltos.append(ItemResuelto(item, p.codigo, p.descripcion, p.cantidad, p.unidad))
     return resueltos, no_encontrados
 
 
-def cargar_canasta(con: sqlite3.Connection, items: list[ItemLista]) -> Canasta:
-    """Resuelve la lista y arma la matriz de precios: por ítem y sucursal, el precio efectivo más
-    barato del grupo en la fecha más reciente. Solo entran las sucursales que venden algún ítem."""
-    resueltos, no_encontrados = resolver(con, items)
+def cargar_canasta(con: sqlite3.Connection, items: list[ItemLista],
+                   indice: IndiceProductos | None = None) -> Canasta:
+    """Resuelve la lista y arma la matriz de precios."""
+    resueltos, no_encontrados = resolver(con, items, indice)
+    return armar_canasta(con, resueltos, no_encontrados)
+
+
+def cargar_productos(con: sqlite3.Connection, productos: list[tuple[str, int]]) -> Canasta:
+    """La canasta de productos ya elegidos por código (la web, con las sugerencias), cada uno con su
+    cantidad. Un código que no está en la base va a los no encontrados."""
+    resueltos, no_encontrados = [], []
+    for codigo, cantidad in productos:
+        fila = con.execute("SELECT descripcion, cantidad, unidad FROM producto WHERE codigo = ?", (codigo,)).fetchone()
+        if fila is None:
+            no_encontrados.append(ItemLista(codigo, cantidad))
+        else:
+            resueltos.append(ItemResuelto(ItemLista(fila[0], cantidad), codigo, *fila))
+    return armar_canasta(con, resueltos, no_encontrados)
+
+
+def armar_canasta(con: sqlite3.Connection, resueltos: list[ItemResuelto], no_encontrados: list[ItemLista]) -> Canasta:
+    """La matriz de precios: por ítem y sucursal, el precio efectivo más barato del grupo en la fecha
+    más reciente. Solo entran las sucursales que venden algún ítem."""
     precios: dict[tuple[int, str], float] = {}
     for i, r in enumerate(resueltos):
         # Los productos del grupo (o solo este, si no está en ninguno), por los índices de la base.

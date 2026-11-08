@@ -4,6 +4,7 @@ import sqlite3
 import unicodedata
 from dataclasses import dataclass
 
+from canasta.formato import presentacion
 from canasta.models import ProductoMatching
 
 
@@ -28,13 +29,7 @@ class ResultadoBusqueda:
 
     @property
     def presentacion(self) -> str:
-        if not self.cantidad or not self.unidad:
-            return ""
-        if self.unidad == "kg" and self.cantidad < 1:
-            return f"{self.cantidad * 1000:g} g"
-        if self.unidad == "l" and self.cantidad < 1:
-            return f"{self.cantidad * 1000:g} ml"
-        return f"{self.cantidad:g} {self.unidad}"
+        return presentacion(self.cantidad, self.unidad)
 
     @property
     def por_unidad(self) -> float | None:

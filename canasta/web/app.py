@@ -1,40 +1,81 @@
-"""API FastAPI y página mínima (RF-9.2, RF-9.3).
+"""API FastAPI y página web (RF-9.2, RF-9.3).
 
-    GET  /           página: formulario con la lista y, si se mandó, el resultado
-    GET  /resumen    qué hay cargado en la base
-    GET  /buscar     productos y precios por cadena
-    POST /optimizar  la mejor forma de comprar una lista (JSON)
+    GET  /             la página (canasta/web/static/index.html): el buscador con sugerencias, la
+                       canasta y el resultado, que usan /sugerencias y /optimizar
+    GET  /formulario   la misma consulta sin JavaScript: el texto de la lista y el resultado
+    GET  /resumen      qué hay cargado en la base
+    GET  /buscar       productos y precios por cadena
+    GET  /sugerencias  productos para lo que se lleva escrito (se afinan con cada letra)
+    POST /optimizar    la mejor forma de comprar una lista o unos productos elegidos (JSON)
 
-Como la CLI, solo valida la entrada, llama a las mismas funciones de servicio (`consultas` y
-`optimizar_lista`) y da formato a la salida (RNF-1.6). La página se arma en el servidor, sin
-JavaScript, y todo texto que viene de la lista o de la base se escapa antes de mostrarlo.
+Como la CLI, solo valida la entrada, llama a las mismas funciones de servicio (`consultas`,
+`optimizar_lista`, `optimizar_productos`) y da formato a la salida (RNF-1.6). Todo texto que viene
+de la lista o de la base se escapa antes de mostrarlo.
 """
 import html
 import sqlite3
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, model_validator
 
 from canasta import consultas
 from canasta.config import ATRIBUCION, AVISO_PRECIOS, COSTO_FIJO, DB_PATH, K_COMERCIOS, K_MAXIMO, M_CANDIDATAS
 from canasta.db.conexion import conectar
-from canasta.formato import direccion, nombre_sucursal, pesos
+from canasta.formato import direccion, nombre_sucursal, pesos, presentacion
 from canasta.models import OpcionCompra, ResultadoOptimizacion
-from canasta.optimizador.servicio import optimizar_lista
+from canasta.optimizador.cargador import SUGERENCIAS, IndiceProductos
+from canasta.optimizador.servicio import optimizar_lista, optimizar_productos
 
+ESTATICOS = Path(__file__).with_name("static")
 _LARGO_MAXIMO_LISTA = 10_000   # caracteres: unos 300 renglones
+_PRODUCTOS_MAXIMOS = 100
+
+
+class ProductoPedido(BaseModel):
+    """Un producto elegido de las sugerencias, con cuántas unidades se llevan."""
+    codigo: str = Field(min_length=1, max_length=40)
+    cantidad: int = Field(1, ge=1, le=99)
 
 
 class PedidoOptimizacion(BaseModel):
-    """Cuerpo de POST /optimizar. Los límites son los mismos que valida la CLI."""
-    lista: str = Field(min_length=1, max_length=_LARGO_MAXIMO_LISTA,
-                       description='Un producto por renglón, con cantidad opcional: "2 x leche entera 1 l"')
+    """Cuerpo de POST /optimizar: la lista en texto o los productos elegidos, uno de los dos. Los
+    límites son los mismos que valida la CLI."""
+    lista: str | None = Field(None, min_length=1, max_length=_LARGO_MAXIMO_LISTA,
+                              description='Un producto por renglón, con cantidad opcional: "2 x leche entera 1 l"')
+    productos: list[ProductoPedido] | None = Field(None, min_length=1, max_length=_PRODUCTOS_MAXIMOS,
+                                                   description="Productos elegidos de /sugerencias")
     k: int = Field(K_COMERCIOS, ge=1, le=K_MAXIMO, description="Máximo de sucursales a combinar")
     m: int = Field(M_CANDIDATAS, ge=1, description="Sucursales candidatas (las más baratas del modo A)")
     costo_fijo: float = Field(COSTO_FIJO, ge=0, description="$ por cada sucursal adicional")
     penalizacion: float | None = Field(None, ge=0, description="$ por unidad faltante (por defecto, el precio más caro)")
+
+    @model_validator(mode="after")
+    def _uno_de_los_dos(self) -> "PedidoOptimizacion":
+        if (self.lista is None) == (self.productos is None):
+            raise ValueError("Mandá la lista en texto (lista) o los productos elegidos (productos), uno de los dos.")
+        return self
+
+
+class _Indices:
+    """El índice de productos de la base, armado una vez y vuelto a armar si la base cambió (una
+    ingesta nueva). Así cada sugerencia tarda milisegundos en lugar de un segundo."""
+
+    def __init__(self):
+        self._cerrojo = threading.Lock()   # FastAPI atiende los pedidos en varios hilos
+        self._firma = None
+        self._indice = None
+
+    def de(self, db_path: Path, con: sqlite3.Connection) -> IndiceProductos:
+        firma = tuple(p.stat().st_mtime_ns if p.exists() else 0
+                      for p in (db_path, db_path.with_name(db_path.name + "-wal")))
+        with self._cerrojo:
+            if self._indice is None or firma != self._firma:
+                self._indice, self._firma = IndiceProductos.desde(con), firma
+            return self._indice
 
 
 def _opcion_json(o: OpcionCompra, sucursales: dict) -> dict:
@@ -72,6 +113,7 @@ def crear_app(db_path: Path = DB_PATH) -> FastAPI:
     """Arma la aplicación sobre la base `db_path` (los tests usan una base propia)."""
     app = FastAPI(title="Canasta Inteligente",
                   description=f"Dónde conviene comprar una lista de compras. {ATRIBUCION}. {AVISO_PRECIOS}")
+    indices = _Indices()
 
     def abrir() -> sqlite3.Connection:
         if not db_path.exists():
@@ -108,32 +150,50 @@ def crear_app(db_path: Path = DB_PATH) -> FastAPI:
             "detalle": [{"cadena": d.cadena, "sucursal": d.sucursal, "precio": d.precio} for d in r.detalle],
         } for r in resultados]
 
+    @app.get("/sugerencias")
+    def sugerencias(q: str = Query(min_length=2, max_length=80, description="lo que se lleva escrito, ej.: vaini"),
+                    limite: int = Query(SUGERENCIAS, ge=1, le=20)) -> list[dict]:
+        con = abrir()
+        try:
+            encontradas = indices.de(db_path, con).sugerir(q, limite)
+        finally:
+            con.close()
+        return [{"codigo": s.codigo, "descripcion": s.descripcion,
+                 "presentacion": presentacion(s.cantidad, s.unidad), "cadenas": s.cadenas, "desde": s.desde}
+                for s in encontradas]
+
     @app.post("/optimizar")
     def optimizar(pedido: PedidoOptimizacion) -> dict:
         con = abrir()
+        opciones = {"k": pedido.k, "m": pedido.m, "costo_fijo": pedido.costo_fijo, "penalizacion": pedido.penalizacion}
         try:
-            r = optimizar_lista(con, pedido.lista, k=pedido.k, m=pedido.m, costo_fijo=pedido.costo_fijo,
-                                penalizacion=pedido.penalizacion)
+            if pedido.productos is not None:
+                r = optimizar_productos(con, [(p.codigo, p.cantidad) for p in pedido.productos], **opciones)
+            else:
+                r = optimizar_lista(con, pedido.lista, indice=indices.de(db_path, con), **opciones)
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         finally:
             con.close()
         return resultado_json(r)
 
-    @app.get("/", response_class=HTMLResponse)
-    def pagina(lista: str = Query("", max_length=_LARGO_MAXIMO_LISTA), k: int = Query(K_COMERCIOS, ge=1, le=K_MAXIMO),
-               costo_fijo: float = Query(COSTO_FIJO, ge=0)) -> str:
+    @app.get("/formulario", response_class=HTMLResponse)
+    def formulario(lista: str = Query("", max_length=_LARGO_MAXIMO_LISTA),
+                   k: int = Query(K_COMERCIOS, ge=1, le=K_MAXIMO), costo_fijo: float = Query(COSTO_FIJO, ge=0)) -> str:
         cuerpo = ""
         if lista.strip():
             con = abrir()
             try:
-                cuerpo = _html_resultado(optimizar_lista(con, lista, k=k, costo_fijo=costo_fijo))
+                cuerpo = _html_resultado(optimizar_lista(con, lista, k=k, costo_fijo=costo_fijo,
+                                                         indice=indices.de(db_path, con)))
             except ValueError as e:
                 cuerpo = f'<p class="error">{html.escape(str(e))}</p>'
             finally:
                 con.close()
         return _html_pagina(lista, k, costo_fijo, cuerpo)
 
+    # La página y su kit de diseño: al final, para que las rutas de arriba tengan prioridad.
+    app.mount("/", StaticFiles(directory=ESTATICOS, html=True, check_dir=False), name="pagina")
     return app
 
 
@@ -167,7 +227,7 @@ def _html_pagina(lista: str, k: int, costo_fijo: float, cuerpo: str) -> str:
 <body><main>
 <h1>Canasta Inteligente</h1>
 <p class="bajada">Escribí tu lista y te decimos en qué supermercado de Mar del Plata y Batán conviene comprarla.</p>
-<form method="get" action="/">
+<form method="get" action="/formulario">
   <label for="lista">Lista de compras (un producto por renglón; cantidad opcional: «2 x leche entera 1 l»)</label>
   <textarea id="lista" name="lista" placeholder="{ejemplo}">{html.escape(lista)}</textarea>
   <div class="opciones">

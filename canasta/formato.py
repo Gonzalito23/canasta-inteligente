@@ -14,6 +14,17 @@ def nombre_sucursal(comercio: Comercio) -> str:
     return f"{comercio.cadena} {comercio.nombre}"
 
 
+def presentacion(cantidad: float | None, unidad: str | None) -> str:
+    """El tamaño de forma amigable: "500 g" en vez de "0,5 kg", "750 ml" en vez de "0,75 l"."""
+    if not cantidad or not unidad:
+        return ""
+    if unidad == "kg" and cantidad < 1:
+        return f"{cantidad * 1000:g} g"
+    if unidad == "l" and cantidad < 1:
+        return f"{cantidad * 1000:g} ml"
+    return f"{cantidad:g} {unidad}"
+
+
 def direccion(comercio: Comercio) -> str:
     """"Av. Constitución 7598, Mar del Plata" (vacío si la sucursal no la informa)."""
     return ", ".join(x for x in (comercio.direccion, comercio.localidad) if x)

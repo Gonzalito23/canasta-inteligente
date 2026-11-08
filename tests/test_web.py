@@ -54,13 +54,13 @@ def test_optimizar_valida(cliente, cuerpo, codigo):
 
 
 def test_pagina_sin_lista_muestra_el_formulario(cliente):
-    texto = cliente.get("/").text
-    assert '<form method="get" action="/">' in texto and "<textarea" in texto
+    texto = cliente.get("/formulario").text
+    assert '<form method="get" action="/formulario">' in texto and "<textarea" in texto
     assert ATRIBUCION in texto and "precios informados por las cadenas" in texto
 
 
 def test_pagina_con_lista_muestra_el_resultado(cliente):
-    texto = cliente.get("/", params={"lista": LISTA, "k": 2}).text
+    texto = cliente.get("/formulario", params={"lista": LISTA, "k": 2}).text
     assert "Mejor opción: $5.600,00 en 2 sucursales" in texto
     assert "Carrefour Constitución" in texto and "Coto Juan B. Justo" in texto
     assert "$200,00 frente a la mejor sucursal única" in texto
@@ -69,16 +69,39 @@ def test_pagina_con_lista_muestra_el_resultado(cliente):
 
 
 def test_pagina_escapa_lo_que_escribe_el_usuario(cliente):
-    texto = cliente.get("/", params={"lista": "<script>alert(1)</script>"}).text
+    texto = cliente.get("/formulario", params={"lista": "<script>alert(1)</script>"}).text
     assert "<script>alert(1)</script>" not in texto
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in texto
 
 
 def test_pagina_nada_encontrado(cliente):
-    texto = cliente.get("/", params={"lista": "unicornio"}).text
+    texto = cliente.get("/formulario", params={"lista": "unicornio"}).text
     assert 'class="error"' in texto and "ningún ítem" in texto
 
 
 def test_sin_base_explica_que_hacer(tmp_path):
     respuesta = TestClient(crear_app(tmp_path / "no_existe.db")).get("/resumen")
     assert respuesta.status_code == 503 and "python -m canasta ingesta" in respuesta.json()["detail"]
+
+
+def test_sugerencias(cliente):
+    r = cliente.get("/sugerencias", params={"q": "leche cas"}).json()
+    assert r == [{"codigo": "7790000000028", "descripcion": "LECHE ENTERA CASANTO 1 L", "presentacion": "1 l",
+                  "cadenas": 1, "desde": 1100.0}]
+    assert cliente.get("/sugerencias", params={"q": "l"}).status_code == 422     # al menos dos letras
+
+
+def test_optimizar_por_productos(cliente):
+    cuerpo = {"productos": [{"codigo": "7790000000011", "cantidad": 2}, {"codigo": "7790000000059", "cantidad": 1},
+                            {"codigo": "9:0000000000373", "cantidad": 1}], "k": 2}
+    r = cliente.post("/optimizar", json=cuerpo).json()
+    assert r["mejor"]["total"] == pytest.approx(5600)
+    assert cliente.post("/optimizar", json={"k": 2}).status_code == 422          # ni lista ni productos
+
+
+def test_pagina_principal(cliente):
+    """GET / sirve la página con la herramienta (canasta/web/static/index.html), la fuente y su kit."""
+    texto = cliente.get("/").text
+    assert 'id="buscar"' in texto and "Armar mi lista" in texto and ATRIBUCION in texto
+    assert cliente.get("/app.js").status_code == 200
+    assert cliente.get("/assets/system.css").status_code == 200

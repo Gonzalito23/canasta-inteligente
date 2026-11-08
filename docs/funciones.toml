@@ -41,6 +41,7 @@ resumen = "Define las «fichas» que viajan entre las etapas. Todas las etapas h
 "Vinculo" = "Dos productos de cadenas distintas que se parecen lo suficiente para ser el mismo, con su {similitud}."
 "ItemLista" = "Un renglón de la lista de compras: qué se pide (el texto tal como lo escribió la persona) y cuántas unidades. «2 x leche entera 1 l» es «leche entera 1 l», 2 unidades."
 "ItemResuelto" = "Un ítem de la lista junto con el producto de la base que se eligió para él: código, descripción y tamaño."
+"Sugerencia" = "Un producto que la página ofrece mientras escribís: su descripción, su tamaño, en cuántas cadenas se vende y su precio más bajo."
 "Canasta" = "Todo lo que necesita el optimizador, ya leído de la base: los ítems, las sucursales y una tabla con el precio de cada ítem en cada sucursal (vacío si no lo vende). No tiene conexión a la base, así que se puede mandar a otros {procesos|proceso}."
 "CompraItem" = "Dónde conviene comprar un ítem dentro de una opción: la sucursal, el precio y el subtotal (precio por cantidad). Si ninguna sucursal de la opción lo vende, no tiene sucursal y el subtotal es la {penalización}."
 "CompraItem.precio_por_unidad" = "Cuánto sale el kilo, el litro o la unidad de ese producto en esa sucursal."
@@ -193,6 +194,7 @@ resumen = "Cómo se muestran importes y sucursales. Lo usan la línea de comando
 [modulos."canasta/formato.py".funciones]
 "pesos" = "Escribe un importe en formato argentino: «$1.234,56»."
 "nombre_sucursal" = "Arma el nombre de una sucursal para mostrar, sin repetir la cadena si ya está en el nombre: «Hipermercado Carrefour Mar del Plata»."
+"presentacion" = "Muestra el tamaño de forma amigable: «500 g» en vez de «0,5 kg», «750 ml» en vez de «0,75 l»."
 "direccion" = "Arma la dirección de una sucursal: calle y localidad, si la informa."
 
 [modulos."canasta/cli.py"]
@@ -362,16 +364,26 @@ resumen = "Convierte la lista que escribe la persona en una Canasta: elige un pr
 "_formas" = "La palabra y sus posibles singulares, para que «tomates» encuentre «tomate» y «limones», «limon»."
 "_productos" = "Lee todos los productos con precio y, para cada uno, en cuántas cadenas y sucursales se vende su grupo."
 "_indice" = "Arma un {índice invertido}: para cada palabra, qué productos la tienen. Así cada ítem se busca sin recorrer los 37.000 productos."
-"_elegir" = "Elige el producto para un ítem: tiene que tener todas sus palabras y, si el ítem dice un tamaño, ese tamaño. Entre los que quedan prefiere, en este orden: el que empieza con las palabras del ítem, el que las tiene escritas igual (no en plural), el que venden más cadenas y el que está en más sucursales."
+"_del_tamano" = "Dice si un producto tiene el tamaño que pidió el ítem (con un margen del 1 % por los redondeos de las cadenas); sin tamaño pedido, sirve cualquiera."
 "_comienzo" = "Mide cuánto del comienzo de la descripción coincide con el ítem: todas sus palabras en orden, solo la primera o ninguna. Así «tomate perita» elige «TOMATE PERITA X KG» y no «TOMATE PELADO PERITA»."
+"IndiceProductos" = "Todos los productos de la base con sus palabras ya indexadas. Se arma una sola vez (tarda alrededor de un segundo) y después cada búsqueda tarda milisegundos: lo usan la lista de compras y las sugerencias de la página."
+"IndiceProductos.__init__" = "Arma el {índice invertido} y la lista ordenada de palabras, para poder buscar también por el comienzo de una palabra."
+"IndiceProductos.desde" = "Arma el índice leyendo los productos de la base."
+"IndiceProductos._con_palabra" = "Los productos que tienen una palabra (o sus plurales); si se pide, también los que tienen una palabra que empieza así («vaini» encuentra «vainillas»)."
+"IndiceProductos._candidatos" = "Los productos que tienen todas las palabras del texto y, si el texto dice un tamaño, ese tamaño."
+"IndiceProductos.elegir" = "Elige el producto de un renglón de la lista: prefiere el que empieza con las palabras del ítem, después el que las tiene escritas igual (no en plural), después el que venden más cadenas y el que está en más sucursales."
+"IndiceProductos.sugerir" = "Sugiere productos para lo que se lleva escrito, como en un buscador: la última palabra cuenta aunque esté a medias, así que cuantas más letras, menos y más precisas son las sugerencias. Muestra uno por grupo del {matching}, primero los que empiezan con lo escrito y los que venden más cadenas."
 "resolver" = "Busca un producto para cada ítem de la lista. Devuelve los encontrados y, aparte, los que no se encontraron (RF-8.2)."
-"cargar_canasta" = "Arma la Canasta: resuelve la lista y busca el precio de cada ítem en cada sucursal. Si el producto está en un grupo del {matching}, toma el más barato del grupo; si hay precios de varias fechas, el más reciente. Solo entran las sucursales que venden algún ítem."
+"cargar_productos" = "Arma la Canasta con productos ya elegidos por código (los de las sugerencias de la página), cada uno con su cantidad. Un código que no está en la base va a los no encontrados."
+"armar_canasta" = "Busca el precio de cada ítem en cada sucursal y arma la tabla de la Canasta. Si el producto está en un grupo del {matching}, toma el más barato del grupo; si hay precios de varias fechas, el más reciente."
+"cargar_canasta" = "Arma la Canasta de una lista escrita: resuelve cada renglón a un producto y después arma la tabla de precios (armar_canasta)."
 
 [modulos."canasta/optimizador/servicio.py"]
 titulo = "Optimizador: punto de entrada"
 resumen = "La única función que usan la línea de comandos y la página web para optimizar una lista. Así las dos dan siempre el mismo resultado (RNF-1.6)."
 
 [modulos."canasta/optimizador/servicio.py".funciones]
+"optimizar_productos" = "Lo mismo que optimizar_lista, pero con los productos ya elegidos en la página (por código y cantidad) en lugar del texto de la lista."
 "optimizar_lista" = "Recibe el texto de la lista, la resuelve contra la base y devuelve la mejor forma de comprarla con el ahorro."
 
 [modulos."canasta/optimizador/optimizador.py"]
@@ -390,18 +402,24 @@ resumen = "Calcula en qué sucursal, o combinación de hasta k sucursales, convi
 
 [modulos."canasta/web/app.py"]
 titulo = "Página web y API"
-resumen = "Ofrece desde el navegador lo mismo que la línea de comandos: una página con un formulario para la lista y su resultado, y una {API} (/resumen, /buscar y /optimizar) que responde en {JSON}. Llama a las mismas funciones que la línea de comandos, así las dos dan el mismo resultado (RNF-1.6), y muestra siempre la fuente de los datos (RF-9.3)."
+resumen = "Ofrece desde el navegador lo mismo que la línea de comandos: la página principal (canasta/web/static) con un buscador que sugiere productos mientras escribís, la canasta y el resultado; una versión sin JavaScript en /formulario; y una {API} (/resumen, /buscar, /sugerencias y /optimizar) que responde en {JSON}. Llama a las mismas funciones que la línea de comandos, así las dos dan el mismo resultado (RNF-1.6), y muestra siempre la fuente de los datos (RF-9.3)."
 
 [modulos."canasta/web/app.py".funciones]
-"PedidoOptimizacion" = "Lo que se manda a /optimizar: la lista y las opciones (k, m, costo por sucursal adicional y penalización), con los mismos límites que valida la línea de comandos. Si algo está fuera de rango, la API responde con un error que dice qué está mal."
+"ProductoPedido" = "Un producto elegido de las sugerencias, con cuántas unidades se llevan (de 1 a 99)."
+"PedidoOptimizacion" = "Lo que se manda a /optimizar: la lista en texto o los productos elegidos (uno de los dos), y las opciones (k, m, costo por sucursal adicional y penalización), con los mismos límites que valida la línea de comandos. Si algo está fuera de rango, la API responde con un error que dice qué está mal."
+"PedidoOptimizacion._uno_de_los_dos" = "Controla que el pedido traiga la lista en texto o los productos elegidos, uno de los dos y no ambos."
+"_Indices" = "Guarda el índice de productos de la página para no armarlo en cada pedido, y lo vuelve a armar si la base cambió (por una ingesta nueva)."
+"_Indices.__init__" = "Prepara el lugar del índice y un {cerrojo}, porque el servidor atiende varios pedidos a la vez en distintos {hilos|hilo}."
+"_Indices.de" = "Devuelve el índice de la base; si el archivo de la base cambió desde la última vez, lo arma de nuevo."
 "_opcion_json" = "Convierte una opción de compra (sucursales, total, faltantes y detalle por ítem) a {JSON}."
 "resultado_json" = "Convierte el resultado del optimizador a {JSON}: la mejor opción, la mejor sucursal única, el promedio, la más cara, los ahorros, los ítems no encontrados y la fuente con el aviso."
 "crear_app" = "Arma la aplicación web sobre una base de datos (los tests le pasan una base propia) con sus páginas y direcciones ({endpoints|endpoint})."
 "crear_app.abrir" = "Abre la base para atender un pedido. Si no existe, responde un error que explica qué comando correr."
 "crear_app.resumen" = "GET /resumen: qué hay cargado en la base, igual que el comando resumen."
 "crear_app.buscar" = "GET /buscar: busca productos y compara precios entre cadenas, igual que el comando buscar."
-"crear_app.optimizar" = "POST /optimizar: recibe la lista y responde la mejor forma de comprarla, igual que el comando optimizar."
-"crear_app.pagina" = "La página principal: muestra el formulario y, si se mandó una lista, el resultado debajo. Si no se encontró ningún ítem, muestra el mensaje de error."
+"crear_app.sugerencias" = "GET /sugerencias: los productos para lo que se lleva escrito en el buscador de la página."
+"crear_app.optimizar" = "POST /optimizar: recibe la lista en texto (como el comando optimizar) o los productos elegidos en la página, y responde la mejor forma de comprarla."
+"crear_app.formulario" = "GET /formulario: la misma consulta sin JavaScript, con el texto de la lista y el resultado armados en el servidor. Si no se encontró ningún ítem, muestra el mensaje de error."
 "_html_pagina" = "Arma el {HTML} de la página: el formulario con la lista, cuántas sucursales combinar y el costo por sucursal adicional, y al pie la fuente de los datos. Todo lo que escribió la persona se {escapa|escapar} antes de mostrarlo."
 "_html_resultado" = "Arma el {HTML} del resultado: la mejor opción con sus sucursales, la tabla por ítem, los no encontrados y el ahorro frente a la mejor sucursal única, al promedio y a la más cara."
 
@@ -413,6 +431,7 @@ resumen = "Lo que se ejecuta al escribir «python -m canasta.web»: levanta la p
 
 
 [glosario]
+"cerrojo" = "Candado (lock) que deja entrar a un solo {hilo} por vez a una parte del programa, para que dos no cambien lo mismo al mismo tiempo."
 "API" = "Forma de usar el programa desde otro programa: se le mandan pedidos por internet y responde datos (en este proyecto, en {JSON}) en lugar de una página."
 "HTML" = "El lenguaje en el que se escriben las páginas web."
 "escapar" = "Reemplazar los caracteres especiales de un texto (como < y >) para que el navegador los muestre tal cual y no los interprete como parte de la página. Evita que alguien meta código en la página escribiéndolo en la lista."
