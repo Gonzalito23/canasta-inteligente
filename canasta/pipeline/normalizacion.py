@@ -58,6 +58,11 @@ def _de_descripcion(patron: re.Pattern, descripcion: str,
     return sencillo, base
 
 
+def tamano_en_texto(texto: str) -> tuple[float, str] | None:
+    """Tamaño escrito en un texto libre ("leche entera 1 l" -> (1.0, 'l')), sin confirmar packs."""
+    return _de_descripcion(_RE_CANTIDAD, texto, []) or _de_descripcion(_RE_UNIDADES, texto, [])
+
+
 def quitar_tamano(texto: str) -> str:
     """El texto sin los tamaños que reconoce `tamano_en_texto`."""
     return _RE_UNIDADES.sub(" ", _RE_CANTIDAD.sub(" ", texto))

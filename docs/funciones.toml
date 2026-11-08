@@ -39,6 +39,19 @@ resumen = "Define las «fichas» que viajan entre las etapas. Todas las etapas h
 "ResultadoEmpresa" = "Lo que devuelve un {proceso} al terminar una empresa: sus sucursales dentro de la zona, las filas normalizadas agrupadas en {lotes|lote} y su reporte."
 "ProductoMatching" = "Lo que el {matching} necesita saber de un producto: código, {EAN} (si tiene), descripción, marca, tamaño y qué cadenas lo venden."
 "Vinculo" = "Dos productos de cadenas distintas que se parecen lo suficiente para ser el mismo, con su {similitud}."
+"ItemLista" = "Un renglón de la lista de compras: qué se pide (el texto tal como lo escribió la persona) y cuántas unidades. «2 x leche entera 1 l» es «leche entera 1 l», 2 unidades."
+"ItemResuelto" = "Un ítem de la lista junto con el producto de la base que se eligió para él: código, descripción y tamaño."
+"Canasta" = "Todo lo que necesita el optimizador, ya leído de la base: los ítems, las sucursales y una tabla con el precio de cada ítem en cada sucursal (vacío si no lo vende). No tiene conexión a la base, así que se puede mandar a otros {procesos|proceso}."
+"CompraItem" = "Dónde conviene comprar un ítem dentro de una opción: la sucursal, el precio y el subtotal (precio por cantidad). Si ninguna sucursal de la opción lo vende, no tiene sucursal y el subtotal es la {penalización}."
+"CompraItem.precio_por_unidad" = "Cuánto sale el kilo, el litro o la unidad de ese producto en esa sucursal."
+"OpcionCompra" = "Una forma de comprar la lista: en qué sucursales, el total (con penalizaciones y costo de traslado) y el detalle ítem por ítem."
+"OpcionCompra.faltantes" = "Cuántos ítems no se consiguen en ninguna de las sucursales de la opción."
+"ResultadoOptimizacion" = "La respuesta del optimizador: la mejor opción, la mejor sucursal única, todas las sucursales ordenadas de la más barata a la más cara y los ítems que no se encontraron."
+"ResultadoOptimizacion.promedio" = "Lo que cuesta en promedio comprar toda la lista en una sola sucursal."
+"ResultadoOptimizacion.mas_cara" = "Lo que cuesta la lista en la sucursal más cara."
+"ResultadoOptimizacion.ahorro_vs_unica" = "Cuánto se ahorra con la mejor opción frente a comprar todo en la mejor sucursal única."
+"ResultadoOptimizacion.ahorro_vs_promedio" = "Cuánto se ahorra con la mejor opción frente al promedio de las sucursales."
+"ResultadoOptimizacion.ahorro_vs_mas_cara" = "Cuánto se ahorra con la mejor opción frente a la sucursal más cara."
 "Equivalencia" = "Un producto y el grupo al que quedó unido por el {matching}. El grupo se nombra con el código de uno de sus productos (su representante)."
 
 [modulos."canasta/zona.py"]
@@ -97,6 +110,7 @@ resumen = "Limpia cada fila de precios: convierte textos en números, lleva la p
 "unidad_base" = "Traduce la forma en que la cadena escribió la unidad («Kg», «gr.», «Lts» y más de 30 variantes) a una unidad base y un factor. Por ejemplo, «gr» es kg con factor 0,001."
 "extraer_presentacion" = "Averigua el tamaño del producto en unidad base. Busca en este orden: el peso o volumen escrito en la descripción (por ejemplo «X 500 GRS», con una {expresión regular}, porque algunas cadenas cargan mal los campos numéricos), el peso o volumen de los campos, la cantidad de unidades de la descripción («X 30 UNI») y, por último, las unidades de los campos."
 "_de_descripcion" = "Busca un tamaño en la descripción. Si encuentra un {pack} («6 X 50 GRS»), usa el total (300 g) solo si lo confirman los campos o el {precio de referencia}; si no, usa el tamaño de una unidad (50 g). Así «LATITUD 33 X 750 CC», que es una botella, no se toma por 33 botellas."
+"tamano_en_texto" = "Encuentra el tamaño escrito en un texto libre: «leche entera 1 l» da 1 litro. Lo usa la lista de compras."
 "quitar_tamano" = "Devuelve el texto sin los tamaños («X 500 GRS», «1 l»), para comparar solo las palabras."
 "cantidades_de_referencia" = "Calcula la cantidad que implica el {precio de referencia} de la cadena: precio de lista dividido precio de referencia. Como las cadenas lo informan de dos maneras distintas, devuelve las dos lecturas posibles."
 "codigo_producto" = "Decide con qué código se identifica el producto. Si tiene un {EAN} real se usa ese, y así el mismo producto se reconoce en todas las cadenas; si no, se arma un código propio de la empresa."
@@ -281,10 +295,32 @@ resumen = "Reconoce el mismo producto en distintas cadenas. Si tiene {EAN}, ya e
 "agrupar.raiz" = "Devuelve el representante actual del grupo de un producto, siguiendo las uniones hechas hasta ahora."
 "contar" = "Arma el contador de la etapa «matching»: entran los productos sin código de barras y salen los que quedaron en un grupo. Los demás no se pierden: siguen en la base, sin vincular."
 
+[modulos."canasta/optimizador/cargador.py"]
+titulo = "Optimizador: lista de compras"
+resumen = "Convierte la lista que escribe la persona en una Canasta: elige un producto de la base para cada renglón y arma la tabla de precios por sucursal. Es la única parte del optimizador que lee la base (RNF-1.5)."
+
+[modulos."canasta/optimizador/cargador.py".funciones]
+"_Producto" = "Lo que hace falta saber de un producto para elegirlo: sus palabras (descripción y marca normalizadas), tamaño, grupo del {matching} y en cuántas cadenas y sucursales se vende ese grupo."
+"leer_lista" = "Lee la lista de compras: un ítem por renglón, con una cantidad opcional al principio («2 x leche entera 1 l»). Saltea los renglones vacíos y los que empiezan con #."
+"_formas" = "La palabra y sus posibles singulares, para que «tomates» encuentre «tomate» y «limones», «limon»."
+"_productos" = "Lee todos los productos con precio y, para cada uno, en cuántas cadenas y sucursales se vende su grupo."
+"_indice" = "Arma un {índice invertido}: para cada palabra, qué productos la tienen. Así cada ítem se busca sin recorrer los 37.000 productos."
+"_elegir" = "Elige el producto para un ítem: tiene que tener todas sus palabras y, si el ítem dice un tamaño, ese tamaño. Entre los que quedan prefiere, en este orden: el que empieza con las palabras del ítem, el que las tiene escritas igual (no en plural), el que venden más cadenas y el que está en más sucursales."
+"_comienzo" = "Mide cuánto del comienzo de la descripción coincide con el ítem: todas sus palabras en orden, solo la primera o ninguna. Así «tomate perita» elige «TOMATE PERITA X KG» y no «TOMATE PELADO PERITA»."
+"resolver" = "Busca un producto para cada ítem de la lista. Devuelve los encontrados y, aparte, los que no se encontraron (RF-8.2)."
+"cargar_canasta" = "Arma la Canasta: resuelve la lista y busca el precio de cada ítem en cada sucursal. Si el producto está en un grupo del {matching}, toma el más barato del grupo; si hay precios de varias fechas, el más reciente. Solo entran las sucursales que venden algún ítem."
+
 [modulos."canasta/optimizador/optimizador.py"]
 titulo = "Optimizador"
-resumen = "Calculará en qué supermercado, o combinación de hasta 3, conviene comprar la lista."
-pendiente = "T14 y T15"
+resumen = "Calcula en qué sucursal, o combinación de hasta k sucursales, conviene comprar la lista. Modo A: el total en cada sucursal. Modo B: todas las {combinaciones|combinación} de las mejores sucursales, comprando cada ítem donde es más barato. Es cálculo puro, sin base de datos."
+
+[modulos."canasta/optimizador/optimizador.py".funciones]
+"penalizaciones" = "Calcula cuánto se suma por cada unidad que falta de cada ítem ({penalización}): un monto fijo o, por defecto, el precio más caro de ese producto en la zona."
+"evaluar_combinaciones" = "La unidad de trabajo del optimizador: recorre un grupo de {combinaciones|combinación} de sucursales, calcula el total de cada una (cada ítem en la más barata, la penalización si falta y el costo de traslado) y devuelve la mejor. Es la que el modo paralelo reparte en {chunks|chunk} entre procesos."
+"_costos" = "Multiplica precios y penalizaciones por la cantidad pedida de cada ítem, y los guarda en tuplas para poder mandarlos a otros procesos."
+"combinaciones" = "Genera todas las {combinaciones|combinación} de 1 a k sucursales entre las candidatas."
+"armar_opcion" = "Arma el detalle de una combinación: para cada ítem, en qué sucursal se compra (la más barata; si empatan, la de menor código) y a qué precio, y el total."
+"optimizar" = "Hace el cálculo completo: el total de la lista en cada sucursal (modo A), elige las M más baratas y prueba sus combinaciones de hasta k (modo B). Ante un empate gana el menor costo, después la opción con menos sucursales y después la de menor código (RF-8.7)."
 
 [modulos."canasta/web/app.py"]
 titulo = "Página web"
@@ -293,6 +329,9 @@ pendiente = "T21"
 
 
 [glosario]
+"penalización" = "Monto que se suma al total cuando una sucursal no vende un ítem de la lista, para que «no lo tiene» no parezca más barato. Por defecto, el precio más caro de ese producto en la zona."
+"combinación" = "Un grupo de sucursales elegidas sin importar el orden. Con 30 candidatas hay 4.060 combinaciones de 3."
+"índice invertido" = "Tabla que dice, para cada palabra, en qué productos aparece; como el índice al final de un libro."
 "matching" = "Reconocer que dos productos de cadenas distintas son el mismo, aunque cada una lo identifique y lo describa a su manera."
 "similitud" = "Puntaje de 0 a 100 que dice cuánto se parecen dos textos: 100 si tienen las mismas palabras, aunque estén en otro orden."
 "rapidfuzz" = "Biblioteca de Python que calcula la {similitud} entre textos muy rápido."

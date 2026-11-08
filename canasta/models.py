@@ -131,6 +131,90 @@ class Equivalencia:
     similitud: float           # la del mejor vínculo con el que entró al grupo
 
 
+@dataclass(slots=True, frozen=True)
+class ItemLista:
+    """Un renglón de la lista de compras: "2 x leche entera 1 l" -> ("leche entera 1 l", 2)."""
+    texto: str
+    cantidad: int = 1
+
+
+@dataclass(slots=True, frozen=True)
+class ItemResuelto:
+    """Un ítem de la lista y el producto de la base que se eligió para él."""
+    item: ItemLista
+    codigo: str
+    descripcion: str
+    cantidad: float | None     # tamaño del producto, en unidad base
+    unidad: str | None
+
+
+@dataclass(slots=True)
+class Canasta:
+    """Entrada del optimizador: liviana y sin conexión a la base, para poder mandarla a procesos.
+    `precios[i][s]` es el precio efectivo del ítem i en la sucursal s (None si no lo vende);
+    las sucursales están ordenadas por id."""
+    items: list[ItemResuelto]
+    sucursales: list[Comercio]
+    precios: list[list[float | None]]
+    no_encontrados: list[ItemLista]
+
+
+@dataclass(slots=True, frozen=True)
+class CompraItem:
+    """Dónde se compra un ítem en una opción. Sin sucursal = faltante: el subtotal es la penalización."""
+    item: ItemResuelto
+    sucursal: str | None
+    precio: float | None       # unitario
+    subtotal: float            # cantidad x precio, o la penalización
+
+    @property
+    def precio_por_unidad(self) -> float | None:
+        if self.precio is None or not self.item.cantidad:
+            return None
+        return self.precio / self.item.cantidad
+
+
+@dataclass(slots=True, frozen=True)
+class OpcionCompra:
+    """Una forma de comprar la lista: en qué sucursales, el total y el detalle por ítem."""
+    sucursales: tuple[str, ...]
+    total: float               # incluye penalizaciones y costo fijo
+    detalle: tuple[CompraItem, ...]
+
+    @property
+    def faltantes(self) -> int:
+        return sum(c.sucursal is None for c in self.detalle)
+
+
+@dataclass(slots=True)
+class ResultadoOptimizacion:
+    """La mejor opción, la mejor sucursal única (modo A) y contra qué se compara el ahorro (RF-8.6)."""
+    mejor: OpcionCompra
+    mejor_unica: OpcionCompra
+    ranking: list[OpcionCompra]          # modo A: todas las sucursales, de la más barata a la más cara
+    no_encontrados: list[ItemLista]
+
+    @property
+    def promedio(self) -> float:
+        return sum(o.total for o in self.ranking) / len(self.ranking)
+
+    @property
+    def mas_cara(self) -> float:
+        return self.ranking[-1].total
+
+    @property
+    def ahorro_vs_unica(self) -> float:
+        return self.mejor_unica.total - self.mejor.total
+
+    @property
+    def ahorro_vs_promedio(self) -> float:
+        return self.promedio - self.mejor.total
+
+    @property
+    def ahorro_vs_mas_cara(self) -> float:
+        return self.mas_cara - self.mejor.total
+
+
 # Centinela de fin de stream entre etapas.
 FIN = None
 

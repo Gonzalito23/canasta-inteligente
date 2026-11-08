@@ -27,6 +27,13 @@ FILAS_POR_TRANSACCION = 50_000   # el escritor hace commit cada ~N filas (siempr
 UMBRAL_SIMILITUD = 90.0     # 0-100; con 85 ya se mezclan cortes distintos ("bife ancho" con "bife angosto")
 TAM_CHUNK_MATCHING = 250    # productos sin EAN por tarea enviada a un proceso
 
+# Optimizador (RF-8.3, RF-8.4)
+K_COMERCIOS = 2             # máximo de sucursales a combinar por defecto
+K_MAXIMO = 3                # tope que aceptan la CLI y la API
+M_CANDIDATAS = 20           # sucursales candidatas (las mejores del modo A) entre las que se combina
+COSTO_FIJO = 0.0            # $ por cada sucursal adicional (traslado)
+PENALIZACION = None         # $ por unidad faltante; None = el precio más caro de ese producto en la zona
+
 # Descargas (colectores asíncronos)
 MOCK_URL = "http://127.0.0.1:8080"
 CONCURRENCIA_DESCARGAS = 16       # descargas simultáneas en total
