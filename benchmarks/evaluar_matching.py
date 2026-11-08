@@ -8,6 +8,12 @@ candidato más parecido de otra cadena y del mismo tamaño. La columna `es_el_mi
 mano con "si" o "no". Después, para cada par se pregunta al matching real (`vincular_lote`) si
 los une: así se cuentan aciertos y errores y se calculan precisión y recall con varios umbrales.
 El archivo trae todo lo que hace falta para evaluar, así los tests no dependen de la base (RNF-5.3).
+
+Criterio de las etiquetas (RF-5.1 y RF-5.2: mismo producto, misma marca y mismo tamaño): "si" solo
+cuando es el mismo producto (mismo corte, variedad y presentación: congelado, sin lactosa, light,
+feteado, novillo o novillito cuentan) y de la misma marca. En lo fresco sin fabricante (verdura,
+fruta, carne, pan del día) la marca de la cadena o de la carnicería no cuenta como marca. Dos marcas
+de fabricante distintas, o dos marcas propias de cadenas distintas, son "no" aunque se reemplacen.
 """
 import argparse
 import csv

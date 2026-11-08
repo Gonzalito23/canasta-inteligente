@@ -29,9 +29,14 @@ from canasta.pipeline.normalizacion import quitar_tamano
 _RELLENO = frozenset(
     "x xkg xkgm kg kgm kgs kgr gr grs grm g cc ml l lt lts ltr un uni unid u "
     "de del la el los las con y en al a c s d p "
-    "paq pza cjn bot bli tub env vac sch bsa bol sob hma bja lat".split()
+    "paq pza cjn bot bli tub env vac sch bsa bol sob hma bja lat "
+    "elab elaboracion propia trozado trozada".split()   # pan del día y piezas cortadas: no es otro producto
 )
+_ABREVIATURAS = {"sl": "sin lactosa"}
 _MARCAS_GENERICAS = frozenset({"s d", "sd", "s m", "sin marca", "generico", "generica", "varios", "sin especificar"})
+# Marcas propias de las cadenas de la zona. Cuando la descripción no las nombra son la etiqueta de la
+# carnicería, la verdulería o la panadería de la cadena ("CARREFOUR EL MERCADO"), no la de un fabricante.
+_CADENAS = frozenset({"coto", "carrefour", "dia", "toledo", "disco", "vea", "jumbo", "cooperativa", "market"})
 _UMBRAL_MARCA = 80   # dos marcas escritas distinto ("LA SEREN?SIM", "LA SERENISIMA") siguen siendo la misma
 
 
@@ -44,7 +49,7 @@ def normalizar_texto(descripcion: str) -> str:
     d = _sin_tildes(descripcion).lower()
     d = quitar_tamano(d)     # el tamaño se compara aparte
     palabras = re.sub(r"[^a-z0-9]+", " ", d).split()
-    return " ".join(p for p in palabras if p not in _RELLENO and not p.isdigit())
+    return " ".join(_ABREVIATURAS.get(p, p) for p in palabras if p not in _RELLENO and not p.isdigit())
 
 
 def _normalizar_marca(marca: str) -> str:
@@ -53,8 +58,12 @@ def _normalizar_marca(marca: str) -> str:
 
 
 def preparar(p: ProductoMatching) -> ProductoMatching:
-    """El mismo producto con la descripción y la marca normalizadas."""
-    return replace(p, descripcion=normalizar_texto(p.descripcion), marca=_normalizar_marca(p.marca))
+    """El mismo producto con la descripción y la marca normalizadas. La marca propia de una cadena
+    que la descripción no nombra cuenta como genérica (`_CADENAS`)."""
+    descripcion, marca = normalizar_texto(p.descripcion), _normalizar_marca(p.marca)
+    if marca.split()[:1] and marca.split()[0] in _CADENAS and not _escrita(marca, descripcion):
+        marca = ""
+    return replace(p, descripcion=descripcion, marca=marca)
 
 
 def marcas_compatibles(a: str, b: str) -> bool:
@@ -63,11 +72,16 @@ def marcas_compatibles(a: str, b: str) -> bool:
     return not a or not b or a in b or b in a or fuzz.ratio(a, b) >= _UMBRAL_MARCA
 
 
+def _escrita(marca: str, descripcion: str) -> str:
+    """La marca (sin palabras de relleno), si la descripción la nombra entera; si no, vacío."""
+    palabras = [w for w in marca.split() if w not in _RELLENO and not w.isdigit()]
+    texto = set(descripcion.split())
+    return " ".join(palabras) if palabras and all(w in texto for w in palabras) else ""
+
+
 def _marca_escrita(p: ProductoMatching) -> str:
     """La marca, si el producto la tiene escrita en su propia descripción ("GRANOLA COTO")."""
-    palabras = [w for w in p.marca.split() if w not in _RELLENO and not w.isdigit()]
-    texto = set(p.descripcion.split())
-    return " ".join(palabras) if palabras and all(w in texto for w in palabras) else ""
+    return _escrita(p.marca, p.descripcion)
 
 
 def _marca_presente(p: ProductoMatching, otro: ProductoMatching) -> bool:

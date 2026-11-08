@@ -341,10 +341,11 @@ resumen = "Reconoce el mismo producto en distintas cadenas. Si tiene {EAN}, ya e
 
 [modulos."canasta/pipeline/matching.py".funciones]
 "_sin_tildes" = "Le saca las tildes a un texto, para que «ENTRAÑA» y «entrana» se comparen igual."
-"normalizar_texto" = "Deja la descripción lista para comparar: minúsculas, sin tildes ni signos, sin el tamaño (se compara aparte) y sin palabras que no distinguen productos («X», «KG», «DE», «PAQ»…). «queso por salut TREGAR PAQ-1-Kg» queda «queso por salut tregar»."
+"normalizar_texto" = "Deja la descripción lista para comparar: minúsculas, sin tildes ni signos, sin el tamaño (se compara aparte) y sin palabras que no distinguen productos («X», «KG», «DE», «PAQ», «ELAB.», «TROZADO»…). Además escribe completas algunas abreviaturas («SL» es «sin lactosa»). «queso por salut TREGAR PAQ-1-Kg» queda «queso por salut tregar»."
 "_normalizar_marca" = "Deja la marca lista para comparar. Las marcas que no dicen nada («S/D», «SIN MARCA», «.») quedan vacías."
-"preparar" = "Devuelve el mismo producto con la descripción y la marca ya normalizadas."
+"preparar" = "Devuelve el mismo producto con la descripción y la marca ya normalizadas. Si la marca es la propia de una cadena (Coto, Carrefour, DIA…) y la descripción no la nombra, se toma como sin marca: es la etiqueta de la carnicería, la verdulería o la panadería de la cadena, no la de un fabricante, y no debe separar el mismo bife de chorizo de dos cadenas."
 "marcas_compatibles" = "Decide si dos marcas pueden ser la misma: sí si alguna está vacía, si una contiene a la otra (hay cadenas que recortan el nombre) o si se parecen mucho (por un error de tipeo)."
+"_escrita" = "Devuelve la marca si una descripción la nombra entera; si no, nada."
 "_marca_escrita" = "Devuelve la marca si el producto la tiene escrita dentro de su descripción, como en «GRANOLA COTO»."
 "_marca_presente" = "Si un producto tiene su marca escrita en la descripción, exige que la descripción del otro también la nombre. Así «GRANOLA COTO» no se une con «Granola de coco»: los textos se parecen, pero «coto» es una marca y «coco» un ingrediente."
 "_bloque" = "Devuelve el tamaño del producto (unidad y cantidad). Solo se comparan productos del mismo tamaño; los que no tienen tamaño no se comparan."

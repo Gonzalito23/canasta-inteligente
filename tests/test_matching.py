@@ -63,6 +63,14 @@ def preparar_marca(m):
     # Carrefour informa la marca con un carácter roto: se parece lo suficiente
     (("QUESO PORT SALUT LA SEREN SIMA SIN LACTOSA X KG", "LA SERENISIMA"),
      ("QUESO PORT SALUT SIN LACTOSA LA SERENISIMA X KG", "LA SERENISIMA")),
+    # T22: la marca propia de una cadena que no figura en la descripción es la etiqueta de la
+    # carnicería o la panadería, no la de un fabricante: no separa el mismo corte
+    (("BIFE DE CHORIZO NOVILLITO X KG", "CARREFOUR EL MERCADO"), ("BIFE DE CHORIZO NOVILLITO  X KG", "COTO")),
+    (("PAN FRANCES", "IGEA"), ("PAN FRANCES X KG (ELAB.P.)", "CARREFOUR CRISTAL")),
+    # T22: "SL" es "sin lactosa"; "trozado" es cómo se corta la pieza, no otro producto
+    (("QUESO PATEGRÁS SIN LACTOSA LA SERENISIMA X KGM", "LA SERENISIMA"),
+     ("Queso Pategras La Serenisima SL PAQ-1-Kg", "LA SERENISIMA")),
+    (("BONDIOLA LARIO X KG TROZADO", "S/D"), ("Bondiola LARIO SOB-1-Kg", "LARIO")),
 ])
 def test_matching_vincula_el_mismo_producto(a, b):
     grupos = vincular(prod("9:1", *a, empresas=("9",)), prod("12:1", *b, empresas=("12",)))
@@ -75,6 +83,9 @@ def test_matching_vincula_el_mismo_producto(a, b):
     (("QUESO AZUL BAVARIA X KG", "BAVARIA"), ("QUESO AZUL SANTA ROSA X KG", "SANTA ROSA")),
     # la marca está en una descripción y no en la otra: "coto" no es "coco" (91,7 de similitud)
     (("GRANOLA COTO PAQ 300 GRM", "COTO"), ("Granola de coco x 300 gr BSA-0.3-Kg", "SIN MARCA")),
+    # T22: la marca propia escrita en la descripción sí es marca: Coto y Toledo son dos productos
+    (("ARVEJAS SECAS REMOJADAS COTO LAT 300 GRM", "COTO"), ("ARVEJAS SECAS REMOJADAS", "TOLEDO")),
+    (("SALSA COTO FILETTO LISTA", "COTO"), ("SALSA LISTA FILETTO CARREFOUR CLASSIC", "CARREFOUR CLASSIC")),
 ])
 def test_matching_no_vincula_productos_distintos(a, b):
     assert vincular(prod("9:1", *a, empresas=("9",)), prod("12:1", *b, empresas=("12",))) == []
