@@ -7,11 +7,10 @@ import time
 
 import pytest
 
-from canasta.db.conexion import conectar, init_db
-from canasta.models import Canasta, Comercio, Equivalencia, FilaNormalizada, ItemLista, ItemResuelto
+from canasta.db.conexion import init_db
+from canasta.models import Canasta, Comercio, ItemLista, ItemResuelto
 from canasta.optimizador.cargador import cargar_canasta, leer_lista, resolver
 from canasta.optimizador.optimizador import evaluar_combinaciones, optimizar
-from canasta.pipeline.escritor import Escritor
 
 # --- Lista de compras (RF-8.1) -------------------------------------------------------------------
 
@@ -138,49 +137,7 @@ def test_responde_rapido_con_40_items_k3_m30():
     assert len(r.mejor.sucursales) <= 3
 
 
-# --- Cargador: resolver ítems contra la base (RF-8.2) ---------------------------------------------
-
-def _fila(comercio, codigo, descripcion, cantidad, unidad, precio, ean=True, promo=None):
-    return FilaNormalizada(comercio, codigo, codigo if ean else None, descripcion, "", cantidad, unidad,
-                           precio, promo, "2026-10-28")
-
-
-@pytest.fixture
-def base(tmp_path):
-    """Tres cadenas (9, 10, 12), una sucursal cada una."""
-    db = tmp_path / "c.db"
-    init_db(db)
-    con = conectar(db)
-    e = Escritor(con)
-    e.guardar_comercios([Comercio("9-1-1", "Vea", "Vea Centro"), Comercio("10-1-1", "Carrefour", "Carrefour Constitución"),
-                         Comercio("12-1-1", "Coto", "Coto Juan B. Justo")])
-    e.guardar_lote([
-        # leche: la de 3 cadenas debe ganarle a la de 1, aunque sea más cara
-        _fila("9-1-1", "7790000000011", "LECHE ENTERA SERENISIMA 1 L", 1.0, "l", 1500),
-        _fila("10-1-1", "7790000000011", "LECHE ENTERA SERENISIMA 1 L", 1.0, "l", 1450, promo=1300),
-        _fila("12-1-1", "7790000000011", "LECHE ENTERA SERENISIMA 1 L", 1.0, "l", 1600),
-        _fila("9-1-1", "7790000000028", "LECHE ENTERA CASANTO 1 L", 1.0, "l", 1100),
-        _fila("9-1-1", "7790000000035", "LECHE ENTERA SERENISIMA 500 ML", 0.5, "l", 900),
-        # azúcar: la gaseosa "sin azúcar" está en más cadenas, pero no es azúcar
-        _fila("9-1-1", "7790000000042", "GASEOSA COLA SIN AZUCAR 1.5 L", 1.5, "l", 2000),
-        _fila("10-1-1", "7790000000042", "GASEOSA COLA SIN AZUCAR 1.5 L", 1.5, "l", 2100),
-        _fila("12-1-1", "7790000000042", "GASEOSA COLA SIN AZUCAR 1.5 L", 1.5, "l", 2050),
-        _fila("10-1-1", "7790000000059", "AZÚCAR LEDESMA X 1 KG", 1.0, "kg", 1200),
-        # "papa" es la verdura, no las papas fritas que venden las tres cadenas
-        _fila("9-1-1", "7790000000066", "PAPAS FRITAS QUESO PRINGLES X 109 GRS", 0.109, "kg", 4000),
-        _fila("10-1-1", "7790000000066", "PAPAS FRITAS QUESO PRINGLES X 109 GRS", 0.109, "kg", 4100),
-        _fila("12-1-1", "7790000000066", "PAPAS FRITAS QUESO PRINGLES X 109 GRS", 0.109, "kg", 3900),
-        _fila("12-1-1", "12:2000000000001", "PAPA CEPILLADA X KG", 1.0, "kg", 900, ean=False),
-        # tomate sin EAN, unido por el matching entre Vea y Coto
-        _fila("9-1-1", "9:0000000000373", "TOMATE PERITA", 1.0, "kg", 2000, ean=False),
-        _fila("12-1-1", "12:2000683000005", "TOMATES PERITA X KG", 1.0, "kg", 1800, ean=False),
-    ])
-    e.guardar_equivalencias([Equivalencia("12:2000683000005", "12:2000683000005", 100.0),
-                             Equivalencia("9:0000000000373", "12:2000683000005", 100.0)])
-    e.confirmar()
-    yield con
-    con.close()
-
+# --- Cargador: resolver ítems contra la base (RF-8.2); la base chica está en conftest.py --------
 
 
 def test_resolver_prefiere_el_que_venden_mas_cadenas(base):

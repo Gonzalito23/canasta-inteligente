@@ -55,6 +55,10 @@ TIMEOUT_HTTP = 10                 # segundos por pedido
 ATRIBUCION = "Fuente: SEPA / Precios Claros, Secretaría de Comercio (CC BY 4.0)"
 AVISO_PRECIOS = "Aviso: precios informados por las cadenas; pueden diferir de los de la góndola."
 
+# Página web y API (RF-9.2): python -m canasta.web
+WEB_HOST = "127.0.0.1"
+WEB_PUERTO = 8000
+
 # Logging (RNF-9.5): DEBUG, INFO, WARNING o ERROR. La CLI lo cambia con --log.
 NIVEL_LOG = os.environ.get("CANASTA_LOG", "WARNING")
 

@@ -26,6 +26,7 @@ python -m canasta ingesta --secuencial --radio-km 0   # todo el país
 python -m canasta resumen                    # qué hay en la base
 python -m canasta buscar leche entera --detalle   # comparar precios entre cadenas
 python -m canasta optimizar lista.txt --k 2   # mejor sucursal (o combinación de hasta 3) y ahorro
+python -m canasta.web                        # página y API en http://127.0.0.1:8000 (documentación en /docs)
 python -m mock_server --n 500 --latencia-ms 200   # servidor mock en http://127.0.0.1:8080
 python benchmarks/run_all.py                 # regenera CSV y gráficos (E1 tarda unas 3 horas)
 python benchmarks/run_all.py --experimentos E2,E3,E4   # solo algunos experimentos

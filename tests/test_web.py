@@ -1,0 +1,84 @@
+"""T21 y T23: API y página web (RF-9.2, RF-9.3). Usan la base chica de conftest.py: los totales
+esperados están calculados a mano en test_optimizador.py."""
+import pytest
+from fastapi.testclient import TestClient
+
+from canasta.config import ATRIBUCION
+from canasta.optimizador.servicio import optimizar_lista
+from canasta.web.app import crear_app
+
+LISTA = "2 x leche entera 1 l\nazucar\ntomate perita\nunicornio\n"
+
+
+@pytest.fixture
+def cliente(base, tmp_path):
+    return TestClient(crear_app(tmp_path / "c.db"))
+
+
+def test_resumen(cliente):
+    r = cliente.get("/resumen").json()
+    assert r["sucursales"] == 3 and r["vinculados"] == {"productos": 2, "grupos": 1}
+    assert {c["cadena"] for c in r["por_cadena"]} == {"Vea", "Carrefour", "Coto"}
+
+
+def test_buscar(cliente):
+    r = cliente.get("/buscar", params={"texto": "leche entera"}).json()
+    assert r[0]["descripcion"] == "LECHE ENTERA SERENISIMA 1 L" and r[0]["cadenas"] == 3
+    assert r[0]["minimo"] == 1300          # la promo de Carrefour
+
+
+def test_optimizar_da_lo_mismo_que_el_servicio(cliente, base):
+    """La API y la CLI llaman a la misma función: mismo resultado para la misma lista (RNF-1.6)."""
+    r = cliente.post("/optimizar", json={"lista": LISTA, "k": 2}).json()
+    esperado = optimizar_lista(base, LISTA, k=2)
+    assert r["mejor"]["total"] == pytest.approx(esperado.mejor.total) == pytest.approx(5600)
+    assert [s["id"] for s in r["mejor"]["sucursales"]] == ["10-1-1", "12-1-1"]
+    assert r["mejor_unica"]["total"] == pytest.approx(5800)
+    assert r["ahorro"] == {"vs_unica": 200.0, "vs_promedio": 466.67, "vs_mas_cara": 600.0}
+    assert r["no_encontrados"] == ["unicornio"]
+    assert r["fuente"] == ATRIBUCION and "precios informados por las cadenas" in r["aviso"]
+    tomate = r["mejor"]["detalle"][2]
+    assert (tomate["sucursal"], tomate["precio"], tomate["precio_por_unidad"]) == ("12-1-1", 1800, 1800)
+
+
+@pytest.mark.parametrize("cuerpo, codigo", [
+    ({"lista": LISTA, "k": 4}, 422),      # k va de 1 a 3, como en la CLI
+    ({"lista": "", "k": 2}, 422),
+    ({"lista": "unicornio", "k": 2}, 400),
+])
+def test_optimizar_valida(cliente, cuerpo, codigo):
+    respuesta = cliente.post("/optimizar", json=cuerpo)
+    assert respuesta.status_code == codigo
+    if codigo == 400:
+        assert "ningún ítem" in respuesta.json()["detail"]
+
+
+def test_pagina_sin_lista_muestra_el_formulario(cliente):
+    texto = cliente.get("/").text
+    assert '<form method="get" action="/">' in texto and "<textarea" in texto
+    assert ATRIBUCION in texto and "precios informados por las cadenas" in texto
+
+
+def test_pagina_con_lista_muestra_el_resultado(cliente):
+    texto = cliente.get("/", params={"lista": LISTA, "k": 2}).text
+    assert "Mejor opción: $5.600,00 en 2 sucursales" in texto
+    assert "Carrefour Constitución" in texto and "Coto Juan B. Justo" in texto
+    assert "$200,00 frente a la mejor sucursal única" in texto
+    assert "No encontrados: unicornio" in texto
+    assert ATRIBUCION in texto
+
+
+def test_pagina_escapa_lo_que_escribe_el_usuario(cliente):
+    texto = cliente.get("/", params={"lista": "<script>alert(1)</script>"}).text
+    assert "<script>alert(1)</script>" not in texto
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in texto
+
+
+def test_pagina_nada_encontrado(cliente):
+    texto = cliente.get("/", params={"lista": "unicornio"}).text
+    assert 'class="error"' in texto and "ningún ítem" in texto
+
+
+def test_sin_base_explica_que_hacer(tmp_path):
+    respuesta = TestClient(crear_app(tmp_path / "no_existe.db")).get("/resumen")
+    assert respuesta.status_code == 503 and "python -m canasta ingesta" in respuesta.json()["detail"]

@@ -7,6 +7,7 @@ from canasta.config import (
     ATRIBUCION, AVISO_PRECIOS, CENTRO, COSTO_FIJO, DATA_DIR, DB_PATH, K_COMERCIOS, K_MAXIMO, M_CANDIDATAS, MOCK_URL,
     N_PROCESOS, NIVEL_LOG, RADIO_KM, UMBRAL_SIMILITUD, ConfigDescargas,
 )
+from canasta.formato import direccion, nombre_sucursal, pesos
 from canasta.models import Fuente
 from canasta.zona import Zona
 
@@ -154,33 +155,25 @@ def _optimizar(args) -> None:
     _imprimir_optimizacion(resultado)
 
 
-def _nombre(comercio) -> str:
-    """"Hipermercado Carrefour Mar del Plata"; sin repetir la cadena si ya está en el nombre."""
-    if comercio.cadena.lower() in comercio.nombre.lower():
-        return comercio.nombre
-    return f"{comercio.cadena} {comercio.nombre}"
-
-
 def _imprimir_optimizacion(r) -> None:
     sucursales = {s.id: s for s in r.sucursales}
     mejor = r.mejor
     n = len(mejor.sucursales)
-    print(f"Mejor opción: {_pesos(mejor.total)} en {n} sucursal{'es' if n > 1 else ''}")
+    print(f"Mejor opción: {pesos(mejor.total)} en {n} sucursal{'es' if n > 1 else ''}")
     for i, s in enumerate(mejor.sucursales, 1):
         c = sucursales[s]
-        direccion = ", ".join(x for x in (c.direccion, c.localidad) if x)
-        print(f"  [{i}] {_nombre(c)}" + (f" ({direccion})" if direccion else ""))
+        print(f"  [{i}] {nombre_sucursal(c)}" + (f" ({direccion(c)})" if direccion(c) else ""))
     marca = {s: str(i) for i, s in enumerate(mejor.sucursales, 1)}
     print(f"\n{'Ítem':<26} {'Producto elegido':<44} {'Suc.':>4} {'Precio':>12} {'$/kg·l·un':>12} {'Subtotal':>12}")
     for c in mejor.detalle:
         item = f"{c.item.item.cantidad} x {c.item.item.texto}"
         if c.sucursal is None:
             print(f"{item[:26]:<26} {c.item.descripcion[:44]:<44} {'-':>4} {'no se consigue':>12} {'':>12} "
-                  f"{_pesos(c.subtotal):>12}")
+                  f"{pesos(c.subtotal):>12}")
             continue
-        por_unidad = _pesos(c.precio_por_unidad) if c.precio_por_unidad else "-"
-        print(f"{item[:26]:<26} {c.item.descripcion[:44]:<44} {marca[c.sucursal]:>4} {_pesos(c.precio):>12} "
-              f"{por_unidad:>12} {_pesos(c.subtotal):>12}")
+        por_unidad = pesos(c.precio_por_unidad) if c.precio_por_unidad else "-"
+        print(f"{item[:26]:<26} {c.item.descripcion[:44]:<44} {marca[c.sucursal]:>4} {pesos(c.precio):>12} "
+              f"{por_unidad:>12} {pesos(c.subtotal):>12}")
     if mejor.faltantes:
         print(f"({mejor.faltantes} ítem(s) no se consiguen: se suma una penalización por cada uno)")
     if r.no_encontrados:
@@ -188,11 +181,11 @@ def _imprimir_optimizacion(r) -> None:
               "  (probá con otras palabras: python -m canasta buscar ...)")
     unica, cara = r.mejor_unica, r.ranking[-1]
     print("\nAhorro:")
-    print(f"  frente a la mejor sucursal única ({_nombre(sucursales[unica.sucursales[0]])}, "
-          f"{_pesos(unica.total)}): {_pesos(r.ahorro_vs_unica)}")
-    print(f"  frente al promedio de {len(r.ranking)} sucursales ({_pesos(r.promedio)}): {_pesos(r.ahorro_vs_promedio)}")
-    print(f"  frente a la más cara ({_nombre(sucursales[cara.sucursales[0]])}, {_pesos(cara.total)}): "
-          f"{_pesos(r.ahorro_vs_mas_cara)}")
+    print(f"  frente a la mejor sucursal única ({nombre_sucursal(sucursales[unica.sucursales[0]])}, "
+          f"{pesos(unica.total)}): {pesos(r.ahorro_vs_unica)}")
+    print(f"  frente al promedio de {len(r.ranking)} sucursales ({pesos(r.promedio)}): {pesos(r.ahorro_vs_promedio)}")
+    print(f"  frente a la más cara ({nombre_sucursal(sucursales[cara.sucursales[0]])}, {pesos(cara.total)}): "
+          f"{pesos(r.ahorro_vs_mas_cara)}")
     print(f"\n{ATRIBUCION}. {AVISO_PRECIOS}")
 
 
@@ -215,10 +208,6 @@ def _imprimir_reporte(reporte) -> None:
     print(f"Tiempo: {reporte.segundos:.1f} s".replace(".", ","))
 
 
-def _pesos(x: float) -> str:
-    return "$" + f"{x:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
-
-
 def _imprimir_resumen(r: dict) -> None:
     print(f"Fechas: {', '.join(r['fechas']) or '-'}")
     print(f"Sucursales: {r['sucursales']}   Productos: {r['productos']}   Precios: {r['precios']}")
@@ -234,10 +223,10 @@ def _imprimir_busqueda(resultados: list, detalle: bool) -> None:
         return
     print(f"{'Producto':<46} {'Presentación':>12} {'Más barato':>12} {'Más caro':>12} {'Cadenas':>8} {'$/kg·l·un':>12}")
     for r in resultados:
-        por_unidad = _pesos(r.por_unidad) if r.por_unidad else "-"
-        print(f"{r.descripcion[:46]:<46} {r.presentacion:>12} {_pesos(r.minimo):>12} "
-              f"{_pesos(r.maximo):>12} {r.cadenas:>8} {por_unidad:>12}")
+        por_unidad = pesos(r.por_unidad) if r.por_unidad else "-"
+        print(f"{r.descripcion[:46]:<46} {r.presentacion:>12} {pesos(r.minimo):>12} "
+              f"{pesos(r.maximo):>12} {r.cadenas:>8} {por_unidad:>12}")
         if detalle:
             for d in r.detalle:
-                print(f"    {d.cadena[:30]:<30} {d.sucursal[:28]:<28} {_pesos(d.precio):>12}")
+                print(f"    {d.cadena[:30]:<30} {d.sucursal[:28]:<28} {pesos(d.precio):>12}")
             print()

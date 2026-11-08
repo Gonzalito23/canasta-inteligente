@@ -186,6 +186,15 @@ resumen = "Funciones que solo leen la base para mostrar información: buscar pro
 "huella" = "Calcula una «huella digital» ({hash} {SHA-256}) de todo el contenido de la base, incluidos los grupos del {matching}. Si dos ingestas dejan la misma huella, sus bases son idénticas: así se comprueba que el modo concurrente da lo mismo que el secuencial ({determinista})."
 "resumen" = "Cuenta lo que hay cargado: fechas, sucursales, productos y precios, en total y por cadena, y cuántos productos quedaron vinculados por {similitud} y en cuántos grupos."
 
+[modulos."canasta/formato.py"]
+titulo = "Formato de salida"
+resumen = "Cómo se muestran importes y sucursales. Lo usan la línea de comandos y la página web, para que las dos muestren exactamente lo mismo (RNF-1.6)."
+
+[modulos."canasta/formato.py".funciones]
+"pesos" = "Escribe un importe en formato argentino: «$1.234,56»."
+"nombre_sucursal" = "Arma el nombre de una sucursal para mostrar, sin repetir la cadena si ya está en el nombre: «Hipermercado Carrefour Mar del Plata»."
+"direccion" = "Arma la dirección de una sucursal: calle y localidad, si la informa."
+
 [modulos."canasta/cli.py"]
 titulo = "Línea de comandos"
 resumen = "Lo que se ejecuta al escribir «python -m canasta ...» ({CLI}). Solo interpreta lo que pidió el usuario, llama a la función que corresponde y muestra el resultado."
@@ -195,11 +204,9 @@ resumen = "Lo que se ejecuta al escribir «python -m canasta ...» ({CLI}). Solo
 "main" = "Define los comandos (initdb, ingesta, resumen, buscar, optimizar) y sus opciones, lee lo que escribió el usuario y ejecuta lo que corresponde. Con --log se elige el {nivel de registro}: con INFO se ve cuándo empieza y termina cada etapa y sus contadores."
 "_ingesta" = "Prepara y lanza una ingesta: valida las opciones (por ejemplo, que el {umbral} de --umbral esté entre 0 y 100); arma la fuente, la zona y la configuración de descargas; elige el modo secuencial o el concurrente, y muestra el reporte, las descargas fallidas y si el conteo dio bien."
 "_optimizar" = "Prepara y lanza el comando optimizar: valida las opciones (k entre 1 y 3, que exista la lista y la base), llama al optimizador y muestra el resultado."
-"_nombre" = "Arma el nombre de una sucursal para mostrar, sin repetir la cadena si ya está en el nombre."
 "_imprimir_optimizacion" = "Muestra el resultado del optimizador: la mejor opción con sus sucursales, el detalle por ítem (sucursal, precio, precio por kilo o litro y subtotal), los ítems no encontrados, el ahorro frente a la mejor sucursal única, al promedio y a la más cara, y la fuente de los datos con el aviso de que los precios son los informados por las cadenas (RF-9.3)."
 "_miles" = "Escribe un número con punto de miles: 200957 se muestra como «200.957»."
 "_imprimir_reporte" = "Muestra la tabla de la ingesta: por cada etapa, cuánto entró, salió y se descartó (y por qué), y el tiempo total."
-"_pesos" = "Escribe un importe en formato argentino: «$1.234,56»."
 "_imprimir_resumen" = "Muestra como tabla el resultado del comando resumen, con la cantidad de productos vinculados por {similitud}."
 "_imprimir_busqueda" = "Muestra como tabla el resultado del comando buscar y, si se pidió, el detalle por cadena."
 
@@ -370,12 +377,33 @@ resumen = "Calcula en qué sucursal, o combinación de hasta k sucursales, convi
 "optimizar" = "Hace el cálculo completo: el total de la lista en cada sucursal (modo A), elige las M más baratas y prueba sus combinaciones de hasta k (modo B). Si hay mucho trabajo (combinaciones por ítems), reparte las combinaciones entre procesos; si es poco, las calcula directamente, porque arrancar los procesos tarda más que el cálculo (medido en E4). Ante un empate gana el menor costo, después la opción con menos sucursales y después la de menor código (RF-8.7)."
 
 [modulos."canasta/web/app.py"]
-titulo = "Página web"
-resumen = "Ofrecerá las mismas consultas que la línea de comandos desde el navegador."
-pendiente = "T21"
+titulo = "Página web y API"
+resumen = "Ofrece desde el navegador lo mismo que la línea de comandos: una página con un formulario para la lista y su resultado, y una {API} (/resumen, /buscar y /optimizar) que responde en {JSON}. Llama a las mismas funciones que la línea de comandos, así las dos dan el mismo resultado (RNF-1.6), y muestra siempre la fuente de los datos (RF-9.3)."
+
+[modulos."canasta/web/app.py".funciones]
+"PedidoOptimizacion" = "Lo que se manda a /optimizar: la lista y las opciones (k, m, costo por sucursal adicional y penalización), con los mismos límites que valida la línea de comandos. Si algo está fuera de rango, la API responde con un error que dice qué está mal."
+"_opcion_json" = "Convierte una opción de compra (sucursales, total, faltantes y detalle por ítem) a {JSON}."
+"resultado_json" = "Convierte el resultado del optimizador a {JSON}: la mejor opción, la mejor sucursal única, el promedio, la más cara, los ahorros, los ítems no encontrados y la fuente con el aviso."
+"crear_app" = "Arma la aplicación web sobre una base de datos (los tests le pasan una base propia) con sus páginas y direcciones ({endpoints|endpoint})."
+"crear_app.abrir" = "Abre la base para atender un pedido. Si no existe, responde un error que explica qué comando correr."
+"crear_app.resumen" = "GET /resumen: qué hay cargado en la base, igual que el comando resumen."
+"crear_app.buscar" = "GET /buscar: busca productos y compara precios entre cadenas, igual que el comando buscar."
+"crear_app.optimizar" = "POST /optimizar: recibe la lista y responde la mejor forma de comprarla, igual que el comando optimizar."
+"crear_app.pagina" = "La página principal: muestra el formulario y, si se mandó una lista, el resultado debajo. Si no se encontró ningún ítem, muestra el mensaje de error."
+"_html_pagina" = "Arma el {HTML} de la página: el formulario con la lista, cuántas sucursales combinar y el costo por sucursal adicional, y al pie la fuente de los datos. Todo lo que escribió la persona se {escapa|escapar} antes de mostrarlo."
+"_html_resultado" = "Arma el {HTML} del resultado: la mejor opción con sus sucursales, la tabla por ítem, los no encontrados y el ahorro frente a la mejor sucursal única, al promedio y a la más cara."
+
+[modulos."canasta/web/__main__.py"]
+titulo = "Arranque de la web"
+resumen = "Lo que se ejecuta al escribir «python -m canasta.web»: levanta la página y la API en http://127.0.0.1:8000."
+
+[modulos."canasta/web/__main__.py".funciones]
 
 
 [glosario]
+"API" = "Forma de usar el programa desde otro programa: se le mandan pedidos por internet y responde datos (en este proyecto, en {JSON}) en lugar de una página."
+"HTML" = "El lenguaje en el que se escriben las páginas web."
+"escapar" = "Reemplazar los caracteres especiales de un texto (como < y >) para que el navegador los muestre tal cual y no los interprete como parte de la página. Evita que alguien meta código en la página escribiéndolo en la lista."
 "penalización" = "Monto que se suma al total cuando una sucursal no vende un ítem de la lista, para que «no lo tiene» no parezca más barato. Por defecto, el precio más caro de ese producto en la zona."
 "combinación" = "Un grupo de sucursales elegidas sin importar el orden. Con 30 candidatas hay 4.060 combinaciones de 3."
 "índice invertido" = "Tabla que dice, para cada palabra, en qué productos aparece; como el índice al final de un libro."
