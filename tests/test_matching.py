@@ -1,4 +1,5 @@
 """T13: matching de productos entre cadenas, por EAN y por similitud de texto (RF-5.1 a RF-5.3)."""
+import csv
 import io
 import zipfile
 
@@ -222,3 +223,54 @@ def test_umbral_por_cli(dos_cadenas, tmp_path, capsys):
     cli.main(["--db", str(db), "ingesta", "--archivo", str(dos_cadenas), "--secuencial"])
     cli.main(["--db", str(db), "resumen"])
     assert "Vinculados por similitud: 6 productos en 3 grupos" in capsys.readouterr().out
+
+
+# --- T22: precisión y recall sobre la muestra etiquetada a mano (RF-5.4) -------------------------
+
+def _par(a, b, etiqueta, marca_a="", marca_b=""):
+    return {"descripcion_a": a, "marca_a": marca_a, "empresas_a": "9", "descripcion_b": b, "marca_b": marca_b,
+            "empresas_b": "12", "cantidad": "1.0", "unidad": "kg", "es_el_mismo": etiqueta}
+
+
+def test_evaluar_cuenta_aciertos_y_errores():
+    from benchmarks.evaluar_matching import evaluar
+    filas = [
+        _par("TOMATE PERITA X KG.", "TOMATE PERITA", "si"),                                  # VP
+        _par("BIFE ANCHO NOVILLITO X KG", "BIFE ANGOSTO DE NOVILLITO", "no"),                # VN
+        _par("QUESO PROVOLONE SANTA ROSA X KG", "Queso Provoleta SANTA ROSA HMA-1-Kg", "no",
+             "SANTA ROSA", "SANTA ROSA"),                                                    # FP (92 puntos)
+        _par("LECHUGA MANTECOSA X KG.", "LECHUGA MANTECA", "si"),                            # VP con 90, FN con 95
+        _par("PEPINO", "PEPINO X KG", ""),                                                   # sin etiqueta: no cuenta
+    ]
+    assert evaluar(filas, 90) == {"umbral": 90, "vp": 2, "fp": 1, "fn": 0, "vn": 1, "precision": 0.667, "recall": 1.0}
+    assert evaluar(filas, 95) == {"umbral": 95, "vp": 1, "fp": 0, "fn": 1, "vn": 2, "precision": 1.0, "recall": 0.5}
+
+
+def test_generar_muestra_desde_la_base(base, tmp_path):
+    from benchmarks.evaluar_matching import generar_muestra, leer_muestra
+    salida = tmp_path / "muestra.csv"
+    # Sin EAN y con otra cadena del mismo tamaño (1 kg): los dos tomates y la papa.
+    assert generar_muestra(tmp_path / "c.db", salida, n=10) == 3
+    filas = leer_muestra(salida)
+    assert {f["descripcion_a"] for f in filas} == {"TOMATE PERITA", "TOMATES PERITA X KG", "PAPA CEPILLADA X KG"}
+    tomate = next(f for f in filas if f["descripcion_a"] == "TOMATE PERITA")
+    assert tomate["descripcion_b"] == "TOMATES PERITA X KG"            # el candidato más parecido
+    assert all(f["es_el_mismo"] == "" for f in filas)
+    filas[0]["es_el_mismo"] = "si"                                        # ya etiquetada: no se pisa
+    with salida.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(filas[0]))
+        w.writeheader()
+        w.writerows(filas)
+    with pytest.raises(SystemExit, match="ya tiene etiquetas"):
+        generar_muestra(tmp_path / "c.db", salida, n=10)
+
+
+def test_matching():
+    """RNF-5.2: precisión y recall del matching con el umbral por defecto, sobre la muestra real
+    etiquetada a mano (tests/datos/muestra_matching.csv). Objetivo: precisión >= 0,9 (un vínculo
+    equivocado mezcla precios de productos distintos) y recall >= 0,7."""
+    from benchmarks.evaluar_matching import MUESTRA, evaluar, leer_muestra
+    if not MUESTRA.exists() or not any(f["es_el_mismo"].strip() for f in leer_muestra()):
+        pytest.skip("la muestra todavía no está etiquetada (python benchmarks/evaluar_matching.py generar)")
+    r = evaluar(leer_muestra())
+    assert r["precision"] >= 0.9 and r["recall"] >= 0.7, r

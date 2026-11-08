@@ -30,6 +30,7 @@ python -m canasta.web                        # página y API en http://127.0.0.1
 python -m mock_server --n 500 --latencia-ms 200   # servidor mock en http://127.0.0.1:8080
 python benchmarks/run_all.py                 # regenera CSV y gráficos (E1 tarda unas 3 horas)
 python benchmarks/run_all.py --experimentos E2,E3,E4   # solo algunos experimentos
+python benchmarks/evaluar_matching.py evaluar          # precisión y recall del matching (muestra etiquetada)
 pytest
 ```
 

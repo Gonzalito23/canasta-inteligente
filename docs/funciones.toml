@@ -308,6 +308,18 @@ resumen = "Mide cuánto se acelera el optimizador al repartir las {combinaciones
 "resumir" = "Agrupa las repeticiones y calcula {mediana}, {desvío estándar}, {speedup} y {eficiencia} contra 1 proceso, y si todas eligieron la misma opción."
 "graficar" = "Dibuja el {speedup} según la cantidad de procesos, un panel por configuración y una línea por cantidad de ítems, junto a la línea ideal."
 
+[modulos."benchmarks/evaluar_matching.py"]
+titulo = "Evaluación del matching"
+resumen = "Mide qué tan bien acierta el {matching} (RF-5.4): arma una muestra de 100 productos reales con su candidato más parecido de otra cadena, para que una persona marque a mano si son el mismo producto, y después calcula la {precisión} y el {recall} con varios {umbrales|umbral}."
+
+[modulos."benchmarks/evaluar_matching.py".funciones]
+"generar_muestra" = "Elige al azar (con {semilla} fija) 100 productos sin código de barras y les busca el más parecido de otra cadena con el mismo tamaño. Guarda los pares en tests/datos/muestra_matching.csv con una columna vacía para etiquetar. Nunca pisa una muestra que ya tenga etiquetas."
+"leer_muestra" = "Lee la muestra etiquetada."
+"predecir" = "Pregunta al matching real si uniría un par de la muestra."
+"predecir.producto" = "Arma uno de los dos productos del par tal como lo vería la ingesta."
+"evaluar" = "Compara lo que dice el matching con las etiquetas: cuenta aciertos y errores ({matriz de confusión}) y calcula {precisión} y {recall}."
+"main" = "Con «generar» arma la muestra; con «evaluar» muestra la precisión y el recall para varios umbrales y los guarda en matching_umbral.csv."
+
 [modulos."benchmarks/run_all.py"]
 titulo = "Mediciones: script único"
 resumen = "Regenera todos los experimentos con un solo comando: «python benchmarks/run_all.py». Corre E1 a E4; E5 a E7 se agregan en T20."
@@ -404,6 +416,9 @@ resumen = "Lo que se ejecuta al escribir «python -m canasta.web»: levanta la p
 "API" = "Forma de usar el programa desde otro programa: se le mandan pedidos por internet y responde datos (en este proyecto, en {JSON}) en lugar de una página."
 "HTML" = "El lenguaje en el que se escriben las páginas web."
 "escapar" = "Reemplazar los caracteres especiales de un texto (como < y >) para que el navegador los muestre tal cual y no los interprete como parte de la página. Evita que alguien meta código en la página escribiéndolo en la lista."
+"precisión" = "De los pares que el {matching} unió, qué parte eran de verdad el mismo producto. Si es baja, se mezclan precios de productos distintos."
+"recall" = "De los pares que de verdad eran el mismo producto, qué parte encontró el {matching}. Si es bajo, quedan productos sin comparar entre cadenas."
+"matriz de confusión" = "Tabla con los cuatro casos posibles: unió bien (VP), unió mal (FP), no unió algo que debía (FN) y no unió bien (VN)."
 "penalización" = "Monto que se suma al total cuando una sucursal no vende un ítem de la lista, para que «no lo tiene» no parezca más barato. Por defecto, el precio más caro de ese producto en la zona."
 "combinación" = "Un grupo de sucursales elegidas sin importar el orden. Con 30 candidatas hay 4.060 combinaciones de 3."
 "índice invertido" = "Tabla que dice, para cada palabra, en qué productos aparece; como el índice al final de un libro."
