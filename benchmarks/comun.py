@@ -67,34 +67,57 @@ def mock_en_proceso(cfg: ConfigMock) -> Iterator[str]:
 
 @dataclass(slots=True)
 class Consumo:
-    """CPU y memoria de este proceso durante un bloque medido."""
-    cpu_pct: float = 0.0        # 100 = un núcleo ocupado todo el tiempo
-    mem_pico_mb: float = 0.0
+    """CPU y memoria durante un bloque medido."""
+    cpu_pct: float = 0.0          # de este proceso; 100 = un núcleo ocupado todo el tiempo
+    mem_pico_mb: float = 0.0      # de este proceso (y de sus hijos, si se pidió)
+    cpu_maquina_pct: float = 0.0  # de toda la máquina; 100 = todos los núcleos lógicos ocupados
+
+
+def _ocupado(t) -> tuple[float, float]:
+    """(segundos ocupados, segundos totales) de toda la máquina desde que arrancó."""
+    total = sum(t)
+    return total - t.idle, total
 
 
 @contextmanager
-def medir_consumo() -> Iterator[Consumo]:
-    """Muestrea la memoria en un hilo aparte (se queda con el máximo) y calcula la CPU usada."""
+def medir_consumo(incluir_hijos: bool = False) -> Iterator[Consumo]:
+    """Muestrea la memoria en un hilo aparte (se queda con el máximo) y calcula la CPU usada.
+
+    Con `incluir_hijos`, la memoria suma la de los procesos hijos (los del pool): en Windows no hay
+    forma de saber la CPU que usaron los hijos ya terminados, por eso se mide la de toda la máquina."""
     proceso = psutil.Process()
-    consumo = Consumo(mem_pico_mb=proceso.memory_info().rss / 2**20)
+
+    def memoria() -> float:
+        rss = proceso.memory_info().rss
+        if incluir_hijos:
+            for hijo in proceso.children(recursive=True):
+                try:
+                    rss += hijo.memory_info().rss
+                except psutil.Error:     # terminó entre que se listó y se midió
+                    pass
+        return rss / 2**20
+
+    consumo = Consumo(mem_pico_mb=memoria())
     fin = threading.Event()
 
     def muestrear() -> None:
         while not fin.wait(_INTERVALO_MUESTREO):
-            consumo.mem_pico_mb = max(consumo.mem_pico_mb, proceso.memory_info().rss / 2**20)
+            consumo.mem_pico_mb = max(consumo.mem_pico_mb, memoria())
 
     hilo = threading.Thread(target=muestrear, daemon=True)
-    cpu0, t0 = proceso.cpu_times(), time.perf_counter()
+    cpu0, maquina0, t0 = proceso.cpu_times(), _ocupado(psutil.cpu_times()), time.perf_counter()
     hilo.start()
     try:
         yield consumo
     finally:
         fin.set()
         hilo.join()
-        cpu1, segundos = proceso.cpu_times(), time.perf_counter() - t0
+        cpu1, maquina1, segundos = proceso.cpu_times(), _ocupado(psutil.cpu_times()), time.perf_counter() - t0
         usados = (cpu1.user - cpu0.user) + (cpu1.system - cpu0.system)
         consumo.cpu_pct = round(100 * usados / segundos, 1) if segundos else 0.0
-        consumo.mem_pico_mb = round(max(consumo.mem_pico_mb, proceso.memory_info().rss / 2**20), 1)
+        total = maquina1[1] - maquina0[1]
+        consumo.cpu_maquina_pct = round(100 * (maquina1[0] - maquina0[0]) / total, 1) if total > 0 else 0.0
+        consumo.mem_pico_mb = round(max(consumo.mem_pico_mb, memoria()), 1)
 
 
 def percentil(valores: list[float], p: float) -> float:
@@ -110,6 +133,12 @@ def percentil(valores: list[float], p: float) -> float:
 def mediana_y_desvio(valores: list[float]) -> tuple[float, float]:
     """Mediana y desvío estándar (0 si hay una sola repetición)."""
     return statistics.median(valores), statistics.stdev(valores) if len(valores) > 1 else 0.0
+
+
+def speedup_y_eficiencia(base: float, mediana: float, trabajadores: int) -> tuple[float, float]:
+    """Speedup contra la línea base y eficiencia (speedup por trabajador), redondeados."""
+    speedup = base / mediana
+    return round(speedup, 2), round(speedup / trabajadores, 3)
 
 
 def escribir_csv(ruta: Path, filas: list[dict]) -> None:

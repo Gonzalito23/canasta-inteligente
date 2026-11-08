@@ -1,10 +1,12 @@
 """Regenera los experimentos: CSV y gráficos en benchmarks/resultados/ (RF-11.1, RNF-6.2).
 
-    python benchmarks/run_all.py            # todo, con 1 calentamiento y 5 repeticiones
-    python benchmarks/run_all.py --rapido   # versión corta para probar que funciona
+    python benchmarks/run_all.py                       # todos, con 1 calentamiento y 5 repeticiones
+    python benchmarks/run_all.py --experimentos E2,E4  # solo algunos
+    python benchmarks/run_all.py --rapido              # versión corta para probar que funciona
 
-Por ahora incluye E1 (T11); E2-E4 llegan en T17 y E5-E7 en T20.
-La versión completa de E1 tarda alrededor de 3 horas: casi todo es el secuencial esperando la red.
+Incluye E1 (T11) y E2 a E4 (T17); E5 a E7 llegan en T20. Duraciones aproximadas de la versión
+completa en la máquina de desarrollo: E1 unas 3 horas (casi todo es el secuencial esperando la
+red), E2 unos 35 minutos, E3 unos 3 y E4 unos 7.
 """
 import argparse
 import sys
@@ -12,21 +14,55 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # para importar `benchmarks` y `canasta`
 
-from benchmarks import comun, e1_descargas  # noqa: E402
+from benchmarks import comun, e1_descargas, e2_matching, e4_optimizador  # noqa: E402
+
+
+def _e1(salida: Path, rapido: bool) -> None:
+    if rapido:
+        e1_descargas.correr(salida, endpoints=(50,), concurrencias=(4, 16, 64), repeticiones=2)
+    else:
+        e1_descargas.correr(salida)
+
+
+def _e2(salida: Path, rapido: bool) -> None:
+    if rapido:
+        e2_matching.correr_e2(salida, filas=(5_000, 20_000), trabajadores=(1, 2, 4), repeticiones=2)
+    else:
+        e2_matching.correr_e2(salida)
+
+
+def _e3(salida: Path, rapido: bool) -> None:
+    if rapido:
+        e2_matching.correr_e3(salida, filas=20_000, chunks=(100, 1_000, 10_000), procesos=4, repeticiones=2)
+    else:
+        e2_matching.correr_e3(salida)
+
+
+def _e4(salida: Path, rapido: bool) -> None:
+    if rapido:
+        e4_optimizador.correr(salida, configuraciones=((20, 3),), items=(10,), procesos=(1, 2, 4), repeticiones=2)
+    else:
+        e4_optimizador.correr(salida)
+
+
+EXPERIMENTOS = {"E1": _e1, "E2": _e2, "E3": _e3, "E4": _e4}
 
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="run_all")
-    p.add_argument("--rapido", action="store_true",
-                   help="50 endpoints, pocas concurrencias y 2 repeticiones (alrededor de 1 minuto)")
+    p.add_argument("--rapido", action="store_true", help="pocos datos y 2 repeticiones (unos minutos en total)")
+    p.add_argument("--experimentos", default=",".join(EXPERIMENTOS),
+                   help=f"cuáles correr, separados por coma (por defecto, todos: {','.join(EXPERIMENTOS)})")
     p.add_argument("--salida", type=Path, default=comun.RESULTADOS)
     a = p.parse_args(argv)
 
+    elegidos = [e.strip().upper() for e in a.experimentos.split(",") if e.strip()]
+    if desconocidos := [e for e in elegidos if e not in EXPERIMENTOS]:
+        p.error(f"experimentos desconocidos: {', '.join(desconocidos)} (hay {', '.join(EXPERIMENTOS)})")
     comun.guardar_entorno(a.salida)
-    if a.rapido:
-        e1_descargas.correr(a.salida, endpoints=(50,), concurrencias=(4, 16, 64), repeticiones=2)
-    else:
-        e1_descargas.correr(a.salida)
+    for nombre in elegidos:
+        comun.avisar(f"--- {nombre} ---")
+        EXPERIMENTOS[nombre](a.salida, a.rapido)
     comun.avisar(f"Listo: resultados en {a.salida}")
 
 

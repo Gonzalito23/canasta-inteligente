@@ -239,11 +239,14 @@ resumen = "Herramientas que comparten todos los experimentos de rendimiento: ano
 "guardar_entorno" = "Guarda esos datos en entorno.json, junto a los resultados."
 "_servir" = "Lo que corre dentro del {proceso} del mock: levanta el servidor, avisa su dirección y espera hasta que le digan que termine."
 "mock_en_proceso" = "Levanta el mock en un {proceso} aparte y devuelve su dirección; al salir del bloque lo apaga ({context manager}). Va aparte para que el servidor no le quite tiempo al programa que se está midiendo (por el {GIL})."
-"Consumo" = "Lo que gastó el programa durante una medición: porcentaje de CPU (100 = un núcleo entero) y memoria máxima en MB."
-"medir_consumo" = "Mide la CPU y la memoria que usa un bloque de código ({context manager}). Para la memoria, un {hilo} aparte la consulta cada 50 ms y se queda con el valor más alto."
+"Consumo" = "Lo que se gastó durante una medición: CPU del programa (100 = un núcleo entero), CPU de toda la máquina (100 = todos los núcleos ocupados) y memoria máxima en MB."
+"_ocupado" = "Lee cuánto tiempo estuvo ocupada la máquina entera desde que arrancó, y cuánto tiempo pasó en total. Restando dos lecturas sale el porcentaje de CPU de toda la máquina."
+"medir_consumo" = "Mide la CPU y la memoria que usa un bloque de código ({context manager}). Para la memoria, un {hilo} aparte la consulta cada 50 ms y se queda con el valor más alto; si se pide, suma la de los {procesos|proceso} hijos (los del {pool de procesos}). Como Windows no informa la CPU de los hijos que ya terminaron, también mide la de toda la máquina."
+"medir_consumo.memoria" = "Suma la memoria del programa y, si se pidió, la de sus procesos hijos."
 "medir_consumo.muestrear" = "El trabajo de ese hilo: leer la memoria cada 50 ms hasta que termine la medición."
 "percentil" = "Calcula un {percentil} de una lista de valores (por ejemplo, el p95 de las latencias)."
 "mediana_y_desvio" = "Devuelve la {mediana} y el {desvío estándar} de las repeticiones de una medición."
+"speedup_y_eficiencia" = "Calcula el {speedup} contra la línea base y la {eficiencia} (speedup dividido la cantidad de trabajadores)."
 "escribir_csv" = "Guarda una lista de filas como tabla {CSV}, con encabezados."
 "avisar" = "Muestra el avance en pantalla, porque los experimentos largos tardan minutos u horas."
 
@@ -270,12 +273,44 @@ resumen = "Responde cuánto mejora descargar con {asyncio} frente a hacerlo de a
 "resumir" = "Agrupa las repeticiones y calcula {mediana}, {desvío estándar}, {throughput}, {speedup} y {eficiencia} contra la versión secuencial."
 "graficar" = "Dibuja dos gráficos: tiempo y throughput según la cantidad de descargas simultáneas, con la línea secuencial como referencia."
 
+[modulos."benchmarks/e2_matching.py"]
+titulo = "Mediciones: E2 y E3 (matching)"
+resumen = "E2 mide si el {matching} se acelera al repartirlo entre {procesos|proceso} y entre {hilos|hilo} (50 mil, 200 mil y 1 millón de filas; 1, 2, 4 y 8 trabajadores). E3 mide cómo influye el tamaño del {chunk} (100, 1.000 y 10.000 filas por tarea). Usa la misma unidad de trabajo que la ingesta, sobre productos inventados."
+
+[modulos."benchmarks/e2_matching.py".funciones]
+"productos_sinteticos" = "Inventa productos para medir: descripciones armadas con palabras al azar, en grupos de 50 del mismo tamaño, el 80 % sin código de barras. Con la misma {semilla} salen siempre los mismos."
+"vincular_secuencial" = "La línea base: resuelve todas las tareas del matching una detrás de otra, en el mismo programa."
+"vincular_con" = "Reparte las tareas del matching en un {pool de procesos} o de {hilos|hilo} y junta los vínculos encontrados."
+"_ejecutor" = "Crea el pool que corresponde a la variante: de procesos o de hilos."
+"_huella" = "Resume la lista de vínculos en un {hash}: si dos variantes dan la misma huella, encontraron exactamente los mismos pares."
+"_medir" = "Mide una corrida: tiempo, vínculos encontrados y consumo de CPU y memoria (contando los procesos hijos)."
+"_correr" = "Corre cada variante con la misma lista de productos (1 vez de calentamiento y 5 que se cuentan) y arma una fila por corrida."
+"correr_e2" = "Hace el experimento E2 completo y guarda e2_matching.csv, e2_resumen.csv y el gráfico de {speedup}."
+"correr_e3" = "Hace el experimento E3 completo y guarda e3_chunk.csv, e3_resumen.csv y el gráfico de tiempo según el tamaño del {chunk}."
+"resumir" = "Agrupa las repeticiones y calcula {mediana}, {desvío estándar}, {throughput}, {speedup} y {eficiencia} contra la versión secuencial, y si todas encontraron los mismos vínculos."
+"graficar_e2" = "Dibuja el {speedup} según la cantidad de trabajadores, con procesos y con hilos, junto a la línea ideal."
+"graficar_e3" = "Dibuja el tiempo según el tamaño del {chunk}, con la versión secuencial como referencia."
+
+[modulos."benchmarks/e4_optimizador.py"]
+titulo = "Mediciones: E4 (optimizador)"
+resumen = "Mide cuánto se acelera el optimizador al repartir las {combinaciones|combinación} entre 2, 4 y 8 {procesos|proceso}, para listas de 10, 20 y 40 ítems y 30, 40 y 50 sucursales candidatas. De acá sale a partir de cuántas combinaciones conviene usar procesos."
+
+[modulos."benchmarks/e4_optimizador.py".funciones]
+"canasta_sintetica" = "Inventa una Canasta para medir: precios al azar entre $500 y $5.000, y cada sucursal sin el 15 % de los ítems. Con la misma {semilla} sale siempre la misma."
+"correr" = "Hace el experimento E4 completo: para cada configuración y cantidad de ítems corre el optimizador con 1, 2, 4 y 8 procesos (incluido el arranque del pool) y guarda e4_optimizador.csv, e4_resumen.csv y el gráfico."
+"resumir" = "Agrupa las repeticiones y calcula {mediana}, {desvío estándar}, {speedup} y {eficiencia} contra 1 proceso, y si todas eligieron la misma opción."
+"graficar" = "Dibuja el {speedup} según la cantidad de procesos, un panel por configuración y una línea por cantidad de ítems, junto a la línea ideal."
+
 [modulos."benchmarks/run_all.py"]
 titulo = "Mediciones: script único"
-resumen = "Regenera todos los experimentos con un solo comando: «python benchmarks/run_all.py». Por ahora corre E1; los demás se agregan en T17 y T20."
+resumen = "Regenera todos los experimentos con un solo comando: «python benchmarks/run_all.py». Corre E1 a E4; E5 a E7 se agregan en T20."
 
 [modulos."benchmarks/run_all.py".funciones]
-"main" = "Lee las opciones (--rapido para una versión corta de prueba, --salida para otra carpeta), guarda los datos de la máquina y corre los experimentos."
+"_e1" = "Corre E1 completo o, con --rapido, una versión corta."
+"_e2" = "Corre E2 completo o, con --rapido, una versión corta."
+"_e3" = "Corre E3 completo o, con --rapido, una versión corta."
+"_e4" = "Corre E4 completo o, con --rapido, una versión corta."
+"main" = "Lee las opciones (--experimentos para elegir cuáles correr, --rapido para una versión corta de prueba, --salida para otra carpeta), guarda los datos de la máquina y corre los experimentos elegidos."
 
 # Módulos que todavía no tienen funciones: al implementarlos, se saca «pendiente» y se agregan sus funciones.
 

@@ -1,10 +1,10 @@
-"""T11: el benchmark E1 corre de punta a punta (en miniatura) y sus cálculos son correctos."""
+"""T11 y T17: los benchmarks corren de punta a punta (en miniatura) y sus cálculos son correctos."""
 import csv
 import json
 
 import pytest
 
-from benchmarks import comun, e1_descargas
+from benchmarks import comun, e1_descargas, e2_matching, e4_optimizador
 
 
 def test_percentil_y_mediana():
@@ -43,3 +43,66 @@ def test_entorno_registrado(tmp_path):
     comun.guardar_entorno(tmp_path)
     datos = json.loads((tmp_path / "entorno.json").read_text(encoding="utf-8"))
     assert {"cpu", "nucleos_fisicos", "nucleos_logicos", "ram_gb", "python", "sistema"} <= datos.keys()
+
+
+def _filas_csv(ruta):
+    with ruta.open(encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def test_medir_consumo_incluye_hijos_y_maquina():
+    with comun.medir_consumo(incluir_hijos=True) as c:
+        sum(i * i for i in range(200_000))
+    assert c.mem_pico_mb > 0 and 0 <= c.cpu_maquina_pct <= 100
+
+
+def test_productos_sinteticos_deterministas():
+    a = e2_matching.productos_sinteticos(300, semilla=1)
+    assert a == e2_matching.productos_sinteticos(300, semilla=1)
+    assert len({(p.unidad, p.cantidad) for p in a}) == 300 // e2_matching.BLOQUE
+    assert any(p.ean is None for p in a) and any(p.ean for p in a)
+
+
+def test_e2_en_miniatura(tmp_path):
+    """Procesos e hilos encuentran exactamente los mismos vínculos que la versión secuencial."""
+    resumen = e2_matching.correr_e2(tmp_path, filas=(400,), trabajadores=(1, 2), calentamiento=0, repeticiones=1)
+    assert {(r["modo"], r["trabajadores"]) for r in resumen} == {
+        ("secuencial", 1), ("procesos", 1), ("procesos", 2), ("hilos", 1), ("hilos", 2)}
+    assert all(r["mismo_resultado"] for r in resumen)
+    assert len(_filas_csv(tmp_path / "e2_matching.csv")) == 5
+    assert (tmp_path / "e2_speedup.png").stat().st_size > 0
+
+
+def test_e3_en_miniatura(tmp_path):
+    resumen = e2_matching.correr_e3(tmp_path, filas=400, chunks=(10, 100), procesos=2, calentamiento=0, repeticiones=1)
+    assert {r["tam_chunk"] for r in resumen if r["modo"] == "procesos"} == {10, 100}
+    assert all(r["mismo_resultado"] for r in resumen)
+    assert (tmp_path / "e3_chunk.png").stat().st_size > 0
+
+
+def test_resumir_e2_speedup_y_eficiencia():
+    base = {"filas": 100, "tam_chunk": 10, "cpu_pct": 0, "cpu_maquina_pct": 0, "mem_pico_mb": 1, "huella": "x"}
+    filas = [{**base, "modo": "secuencial", "trabajadores": 1, "segundos": 8.0},
+             {**base, "modo": "procesos", "trabajadores": 4, "segundos": 2.5}]
+    procesos = next(r for r in e2_matching.resumir(filas) if r["modo"] == "procesos")
+    assert procesos["speedup"] == 3.2 and procesos["eficiencia"] == 0.8 and procesos["throughput"] == 40.0
+
+
+def test_e4_en_miniatura(tmp_path):
+    """El optimizador paralelo elige la misma opción que el secuencial (RF-8.5)."""
+    resumen = e4_optimizador.correr(tmp_path, configuraciones=((6, 2),), items=(5,), procesos=(1, 2),
+                                    calentamiento=0, repeticiones=1)
+    assert {r["procesos"] for r in resumen} == {1, 2}
+    assert all(r["mismo_resultado"] for r in resumen)
+    assert resumen[0]["combinaciones"] == 6 + 15
+    assert (tmp_path / "e4_speedup.png").stat().st_size > 0
+
+
+def test_run_all_elige_experimentos(tmp_path, monkeypatch):
+    from benchmarks import run_all
+    llamados = []
+    monkeypatch.setattr(run_all, "EXPERIMENTOS", {n: (lambda salida, rapido, n=n: llamados.append((n, rapido)))
+                                                  for n in ("E1", "E2", "E3", "E4")})
+    run_all.main(["--salida", str(tmp_path), "--experimentos", "e2,E4", "--rapido"])
+    assert llamados == [("E2", True), ("E4", True)]
+    assert (tmp_path / "entorno.json").exists()
