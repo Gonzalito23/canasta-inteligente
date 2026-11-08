@@ -19,6 +19,9 @@ LOCALIDADES = ("mar del plata", "batan")
 # poco, y en Windows lanzar 16 procesos a la vez hacía fallar el arranque del pool con frecuencia
 # (WinError 6; con 4 u 8 no falló en las pruebas). Se puede pedir otro valor con --procesos.
 N_PROCESOS = psutil.cpu_count(logical=False) or os.cpu_count() or 4
+# En Windows, a veces un proceso muere al arrancar con "WinError 6" y rompe el pool: como todavía no
+# se procesó nada, se crea otro, hasta esta cantidad de veces.
+INTENTOS_ARRANQUE_POOL = 3
 TAM_COLA = 100          # maxsize de las colas -> contrapresión
 TAM_LOTE = 1_000        # filas por lote de normalización y escritura
 FILAS_POR_TRANSACCION = 50_000   # el escritor hace commit cada ~N filas (siempre entre empresas completas)
@@ -33,6 +36,12 @@ K_MAXIMO = 3                # tope que aceptan la CLI y la API
 M_CANDIDATAS = 20           # sucursales candidatas (las mejores del modo A) entre las que se combina
 COSTO_FIJO = 0.0            # $ por cada sucursal adicional (traslado)
 PENALIZACION = None         # $ por unidad faltante; None = el precio más caro de ese producto en la zona
+TAM_CHUNK_OPTIMIZADOR = 5_000          # combinaciones por tarea enviada a un proceso (RF-8.5)
+# Trabajo (combinaciones x ítems) desde el que conviene repartir entre procesos. Medido en E4:
+# arrancar el pool cuesta ~0,6 s; con 251.175 combinaciones y 10 ítems (2,5 millones) no se gana
+# nada, con 20 ítems (5 millones) ya es 1,5 veces más rápido. Una lista de 40 ítems con M = 30 y
+# k = 3 (181.000) se calcula en 0,05 s en el proceso principal.
+MIN_TRABAJO_PARALELO = 5_000_000
 
 # Descargas (colectores asíncronos)
 MOCK_URL = "http://127.0.0.1:8080"

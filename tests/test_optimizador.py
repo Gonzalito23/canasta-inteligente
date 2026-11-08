@@ -182,6 +182,7 @@ def base(tmp_path):
     con.close()
 
 
+
 def test_resolver_prefiere_el_que_venden_mas_cadenas(base):
     resueltos, faltan = resolver(base, [ItemLista("leche entera 1 l", 2)])
     assert [r.codigo for r in resueltos] == ["7790000000011"] and faltan == []
@@ -225,3 +226,38 @@ def test_cargar_canasta_y_optimizar(base):
     assert r.mejor.sucursales == ("10-1-1", "12-1-1") and r.mejor.total == pytest.approx(5600)
     tomate = r.mejor.detalle[2]
     assert (tomate.sucursal, tomate.precio, tomate.precio_por_unidad) == ("12-1-1", 1800, 1800)
+
+
+# --- T15: optimizador paralelo (RF-8.5) ----------------------------------------------------------
+
+def _canasta_al_azar(items, sucursales, semilla, precios_posibles=None):
+    """Precios al azar; con `precios_posibles` chico hay muchos empates entre combinaciones."""
+    rnd = random.Random(semilla)
+    ids = [f"S{i:02d}" for i in range(sucursales)]
+    valores = precios_posibles or [round(rnd.uniform(500, 5000), 2) for _ in range(50)]
+    precios = [[None if rnd.random() < 0.15 else rnd.choice(valores) for _ in ids] for _ in range(items)]
+    for fila in precios:                      # cada ítem se vende en al menos una sucursal
+        fila[0] = fila[0] or valores[0]
+    return canasta(precios, cantidades=[rnd.randint(1, 3) for _ in range(items)], ids=ids)
+
+
+@pytest.mark.parametrize("semilla, precios_posibles", [(1, None), (2, None), (3, [100, 200])])
+def test_paralelo_igual_al_secuencial(semilla, precios_posibles):
+    """Mismo resultado con 1 proceso y repartiendo chunks de 7 combinaciones entre 2 procesos,
+    también cuando muchas combinaciones empatan (el desempate no depende del reparto)."""
+    c = _canasta_al_azar(12, 10, semilla, precios_posibles)
+    secuencial = optimizar(c, k=3, m=10, costo_fijo=50)
+    paralelo = optimizar(c, k=3, m=10, costo_fijo=50, procesos=2, tam_chunk=7, min_paralelo=0)
+    assert paralelo == secuencial
+
+
+def test_poco_trabajo_no_levanta_procesos(monkeypatch):
+    """Por debajo de `min_paralelo` (combinaciones x ítems), arrancar procesos cuesta más que
+    calcular (E4). Acá: 6 combinaciones x 3 ítems = 18."""
+    from canasta.optimizador import optimizador as modulo
+
+    def no_usar(*args, **kwargs):
+        raise AssertionError("no debía usar el pool")
+    monkeypatch.setattr(modulo, "ProcessPoolExecutor", no_usar)
+    r = optimizar(canasta(), k=2, procesos=4, min_paralelo=19)
+    assert r.mejor.sucursales == ("A", "C")

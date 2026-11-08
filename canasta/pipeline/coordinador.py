@@ -25,7 +25,8 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 from canasta.config import (
-    DB_PATH, N_PROCESOS, TAM_CHUNK_MATCHING, TAM_COLA, TAM_LOTE, UMBRAL_SIMILITUD, ConfigDescargas,
+    DB_PATH, INTENTOS_ARRANQUE_POOL, N_PROCESOS, TAM_CHUNK_MATCHING, TAM_COLA, TAM_LOTE, UMBRAL_SIMILITUD,
+    ConfigDescargas,
 )
 from canasta.db.conexion import conectar, init_db
 from canasta.models import FIN, Fuente, Reporte
@@ -45,8 +46,7 @@ _SENALES = tuple(s for s in (signal.SIGINT, getattr(signal, "SIGBREAK", None)) i
 _TIMEOUT_ARRANQUE = 60   # segundos máximos para que arranquen todos los procesos del pool
 # En Windows, a veces un proceso muere al arrancar con "WinError 6" en la cola de tareas del pool
 # (pasa sobre todo la primera vez después de cambiar el código). Como todavía no se procesó nada,
-# se descarta ese pool y se crea otro.
-_INTENTOS_ARRANQUE = 3
+# se descarta ese pool y se crea otro (hasta INTENTOS_ARRANQUE_POOL veces).
 
 
 def _inicializar_proceso(listos: threading.Barrier) -> None:
@@ -170,7 +170,7 @@ async def ejecutar_async(
     pool = escritor = None
     try:
         escritor = await loop.run_in_executor(hilo_escritor, lambda: Escritor(conectar(db_path)))
-        for intento in range(1, _INTENTOS_ARRANQUE + 1):
+        for intento in range(1, INTENTOS_ARRANQUE_POOL + 1):
             pool = _crear_pool(procesos)
             try:
                 await _arrancar_pool(pool, procesos)
@@ -181,10 +181,10 @@ async def ejecutar_async(
                     # Interrumpido mientras los procesos arrancaban: no se llegó a procesar nada.
                     log.warning("Interrupción durante el arranque: no se procesó nada.")
                     return reporte
-                if intento == _INTENTOS_ARRANQUE:
+                if intento == INTENTOS_ARRANQUE_POOL:
                     raise
                 log.warning("El pool de procesos no arrancó (intento %d de %d): creo otro.",
-                            intento, _INTENTOS_ARRANQUE)
+                            intento, INTENTOS_ARRANQUE_POOL)
         async with asyncio.TaskGroup() as tg:
             tg.create_task(_producir(fuente, cola_descargas, procesos, reporte, descargas, parar))
             for _ in range(procesos):

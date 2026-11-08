@@ -7,13 +7,25 @@
 - Desempate (RF-8.7): menor costo, luego menos sucursales, luego id de sucursal.
 
 Todo es cálculo puro sobre una `Canasta` (sin base de datos). `evaluar_combinaciones` es la unidad
-de trabajo que el modo paralelo reparte en chunks entre procesos (T15).
+de trabajo que el modo paralelo reparte en chunks entre procesos (RF-8.5): como cada chunk devuelve
+su mejor combinación con la clave completa, el mínimo de los chunks es exactamente el mínimo
+secuencial, se repartan como se repartan.
 """
 import itertools
+import logging
+import math
+import multiprocessing
 from collections.abc import Iterable
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 
-from canasta.config import COSTO_FIJO, M_CANDIDATAS, PENALIZACION
+from canasta.config import (
+    COSTO_FIJO, INTENTOS_ARRANQUE_POOL, M_CANDIDATAS, MIN_TRABAJO_PARALELO, N_PROCESOS, PENALIZACION,
+    TAM_CHUNK_OPTIMIZADOR,
+)
 from canasta.models import Canasta, CompraItem, OpcionCompra, ResultadoOptimizacion
+
+log = logging.getLogger(__name__)
 
 # Clave de orden de una opción: (costo redondeado al centavo, cantidad de sucursales, índices).
 # Se redondea para que dos sumas iguales hechas en distinto orden empaten de verdad.
@@ -64,6 +76,33 @@ def combinaciones(candidatas: list[int], k: int) -> Iterable[tuple[int, ...]]:
     return itertools.chain.from_iterable(itertools.combinations(orden, n) for n in range(1, k + 1))
 
 
+def contar_combinaciones(candidatas: int, k: int) -> int:
+    """Cuántas combinaciones de 1 a k hay entre `candidatas` sucursales."""
+    return sum(math.comb(candidatas, n) for n in range(1, k + 1))
+
+
+def evaluar_en_paralelo(
+    combinaciones_: Iterable[tuple[int, ...]], costos: tuple, faltan: tuple, costo_fijo: float,
+    procesos: int, tam_chunk: int,
+) -> tuple[Clave, tuple[int, ...]]:
+    """Reparte las combinaciones en chunks de `tam_chunk` entre `procesos` procesos y se queda con
+    la mejor de todas (RF-8.5). Si el pool no arranca (WinError 6 en Windows), lo vuelve a crear:
+    el cálculo no tiene efectos, así que repetirlo da lo mismo."""
+    chunks = list(itertools.batched(combinaciones_, tam_chunk))
+    for intento in range(1, INTENTOS_ARRANQUE_POOL + 1):
+        try:
+            with ProcessPoolExecutor(max_workers=procesos, mp_context=multiprocessing.get_context("spawn")) as pool:
+                mejores = list(pool.map(evaluar_combinaciones, chunks, itertools.repeat(costos),
+                                        itertools.repeat(faltan), itertools.repeat(costo_fijo)))
+            return min(mejores)
+        except BrokenProcessPool:
+            if intento == INTENTOS_ARRANQUE_POOL:
+                raise
+            log.warning("El pool del optimizador no arrancó (intento %d de %d): creo otro.",
+                        intento, INTENTOS_ARRANQUE_POOL)
+    raise AssertionError("inalcanzable")
+
+
 def armar_opcion(canasta: Canasta, combinacion: tuple[int, ...], costos: tuple, faltan: tuple,
                  costo_fijo: float) -> OpcionCompra:
     """El detalle de una combinación: dónde se compra cada ítem (la más barata; ante empate, la de
@@ -86,8 +125,14 @@ def optimizar(
     m: int = M_CANDIDATAS,
     costo_fijo: float = COSTO_FIJO,
     penalizacion: float | None = PENALIZACION,
+    procesos: int = N_PROCESOS,
+    tam_chunk: int = TAM_CHUNK_OPTIMIZADOR,
+    min_paralelo: int = MIN_TRABAJO_PARALELO,
 ) -> ResultadoOptimizacion:
-    """Modo A sobre todas las sucursales y modo B con hasta `k` de las `m` mejores (secuencial)."""
+    """Modo A sobre todas las sucursales y modo B con hasta `k` de las `m` mejores.
+
+    El modo B se reparte entre `procesos` procesos si el trabajo (combinaciones x ítems) llega a
+    `min_paralelo`; si no, se calcula acá. El resultado es el mismo de las dos formas (RF-8.5)."""
     if not canasta.items or not canasta.sucursales:
         raise ValueError("No se encontró ningún ítem de la lista en la base: probá con otras palabras "
                          "(por ejemplo, python -m canasta buscar leche).")
@@ -97,7 +142,12 @@ def optimizar(
     unicas = sorted(evaluar_combinaciones([(s,)], costos, faltan, 0.0) for s in range(len(canasta.sucursales)))
     ranking = [armar_opcion(canasta, c, costos, faltan, 0.0) for _, c in unicas]
     candidatas = [c[0] for _, c in unicas[:m]]
-    _, mejor = evaluar_combinaciones(combinaciones(candidatas, k), costos, faltan, costo_fijo)
+    total = contar_combinaciones(len(candidatas), k)
+    if procesos > 1 and total * len(canasta.items) >= min_paralelo:
+        log.info("Optimizador: %d combinaciones en %d procesos, chunks de %d", total, procesos, tam_chunk)
+        _, mejor = evaluar_en_paralelo(combinaciones(candidatas, k), costos, faltan, costo_fijo, procesos, tam_chunk)
+    else:
+        _, mejor = evaluar_combinaciones(combinaciones(candidatas, k), costos, faltan, costo_fijo)
     return ResultadoOptimizacion(
         mejor=armar_opcion(canasta, mejor, costos, faltan, costo_fijo),
         mejor_unica=ranking[0],

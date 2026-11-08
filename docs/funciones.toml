@@ -319,8 +319,10 @@ resumen = "Calcula en qué sucursal, o combinación de hasta k sucursales, convi
 "evaluar_combinaciones" = "La unidad de trabajo del optimizador: recorre un grupo de {combinaciones|combinación} de sucursales, calcula el total de cada una (cada ítem en la más barata, la penalización si falta y el costo de traslado) y devuelve la mejor. Es la que el modo paralelo reparte en {chunks|chunk} entre procesos."
 "_costos" = "Multiplica precios y penalizaciones por la cantidad pedida de cada ítem, y los guarda en tuplas para poder mandarlos a otros procesos."
 "combinaciones" = "Genera todas las {combinaciones|combinación} de 1 a k sucursales entre las candidatas."
+"contar_combinaciones" = "Cuenta cuántas {combinaciones|combinación} de 1 a k sucursales hay entre las candidatas, sin generarlas."
+"evaluar_en_paralelo" = "Reparte las {combinaciones|combinación} en {chunks|chunk} entre varios {procesos|proceso}; cada uno devuelve la mejor de su chunk y se queda con la mejor de todas. Da lo mismo que el cálculo secuencial porque cada chunk devuelve su mejor opción con el criterio de desempate completo. Si el pool no arranca (en Windows a veces pasa), lo crea de nuevo."
 "armar_opcion" = "Arma el detalle de una combinación: para cada ítem, en qué sucursal se compra (la más barata; si empatan, la de menor código) y a qué precio, y el total."
-"optimizar" = "Hace el cálculo completo: el total de la lista en cada sucursal (modo A), elige las M más baratas y prueba sus combinaciones de hasta k (modo B). Ante un empate gana el menor costo, después la opción con menos sucursales y después la de menor código (RF-8.7)."
+"optimizar" = "Hace el cálculo completo: el total de la lista en cada sucursal (modo A), elige las M más baratas y prueba sus combinaciones de hasta k (modo B). Si hay mucho trabajo (combinaciones por ítems), reparte las combinaciones entre procesos; si es poco, las calcula directamente, porque arrancar los procesos tarda más que el cálculo (medido en E4). Ante un empate gana el menor costo, después la opción con menos sucursales y después la de menor código (RF-8.7)."
 
 [modulos."canasta/web/app.py"]
 titulo = "Página web"
