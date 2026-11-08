@@ -19,6 +19,8 @@ def test_nombre_sucursal(cadena, nombre, esperado):
     assert nombre_sucursal(Comercio("1-1-1", cadena, nombre)) == esperado
 
 
-@pytest.mark.parametrize("cadena, esperado", [("Market", "Carrefour Market"), ("Vea", "Vea")])
+@pytest.mark.parametrize("cadena, esperado", [
+    ("Market", "Carrefour Market"), ("Express", "Carrefour Express"), ("Vea", "Vea"),
+])
 def test_nombre_cadena(cadena, esperado):
     assert nombre_cadena(cadena) == esperado

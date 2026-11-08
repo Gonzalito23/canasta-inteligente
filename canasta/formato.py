@@ -8,7 +8,7 @@ def pesos(x: float) -> str:
 
 
 # SEPA informa algunas banderas sin la empresa ("Market"): se muestran con el nombre que conoce la gente.
-_NOMBRES_CADENA = {"Market": "Carrefour Market"}
+_NOMBRES_CADENA = {"Market": "Carrefour Market", "Express": "Carrefour Express"}
 
 
 def nombre_cadena(cadena: str) -> str:
