@@ -58,6 +58,11 @@ def _de_descripcion(patron: re.Pattern, descripcion: str,
     return sencillo, base
 
 
+def quitar_tamano(texto: str) -> str:
+    """El texto sin los tamaños que reconoce `tamano_en_texto`."""
+    return _RE_UNIDADES.sub(" ", _RE_CANTIDAD.sub(" ", texto))
+
+
 def cantidades_de_referencia(f: FilaPrecio) -> list[tuple[float, str]]:
     """Cantidades que implica el precio de referencia de la cadena: precio de lista / precio de
     referencia. Las cadenas lo informan de dos formas, así que se devuelven las dos lecturas:

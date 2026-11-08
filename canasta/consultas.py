@@ -4,6 +4,8 @@ import sqlite3
 import unicodedata
 from dataclasses import dataclass
 
+from canasta.models import ProductoMatching
+
 
 @dataclass(slots=True)
 class PrecioEnCadena:
@@ -96,10 +98,21 @@ def huella(con: sqlite3.Connection) -> str:
         "SELECT codigo, ean, descripcion, marca, cantidad, unidad, origen FROM producto ORDER BY codigo",
         """SELECT pr.codigo, p.comercio_id, p.fecha, p.precio_lista, p.precio_promo
            FROM precio p JOIN producto pr ON pr.id = p.producto_id ORDER BY 1, 2, 3""",
+        "SELECT codigo, grupo, similitud FROM equivalencia ORDER BY codigo",
     ):
         for fila in con.execute(sql):
             h.update(repr(fila).encode())
     return h.hexdigest()
+
+
+def productos_para_matching(con: sqlite3.Connection) -> list[ProductoMatching]:
+    """Cada producto con las empresas (id_comercio) que lo venden, ordenados por código."""
+    filas = con.execute("""
+        SELECT pr.codigo, pr.ean, pr.descripcion, COALESCE(pr.marca, ''), pr.cantidad, pr.unidad,
+               GROUP_CONCAT(DISTINCT substr(p.comercio_id, 1, instr(p.comercio_id, '-') - 1))
+        FROM producto pr JOIN precio p ON p.producto_id = pr.id
+        GROUP BY pr.id ORDER BY pr.codigo""").fetchall()
+    return [ProductoMatching(*f[:6], frozenset(f[6].split(","))) for f in filas]
 
 
 def resumen(con: sqlite3.Connection) -> dict:
@@ -109,6 +122,7 @@ def resumen(con: sqlite3.Connection) -> dict:
         "sucursales": q("SELECT COUNT(*) FROM comercio")[0][0],
         "productos": q("SELECT COUNT(*) FROM producto")[0][0],
         "precios": q("SELECT COUNT(*) FROM precio")[0][0],
+        "vinculados": q("SELECT COUNT(*), COUNT(DISTINCT grupo) FROM equivalencia")[0],
         "por_cadena": q("""
             SELECT c.cadena, COUNT(DISTINCT c.id), COUNT(DISTINCT p.producto_id), COUNT(*)
             FROM precio p JOIN comercio c ON c.id = p.comercio_id

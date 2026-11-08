@@ -6,9 +6,14 @@ en un ProcessPoolExecutor (RNF-2.4).
 """
 import itertools
 import logging
+import sqlite3
 from collections import Counter
 
-from canasta.models import Descarga, Reporte, ResultadoEmpresa, contador_etapa, total_descartes
+from canasta.consultas import productos_para_matching
+from canasta.models import (
+    Descarga, ProductoMatching, Reporte, ResultadoEmpresa, Vinculo, contador_etapa, total_descartes,
+)
+from canasta.pipeline import matching
 from canasta.pipeline.escritor import Escritor
 from canasta.pipeline.normalizacion import normalizar_lote
 from canasta.pipeline.parsers import en_lotes, leer_datos, parsear_empresa
@@ -17,7 +22,7 @@ from canasta.zona import Zona
 log = logging.getLogger(__name__)
 
 # Todas las etapas, en el orden del recorrido (para mostrarlas siempre igual en los dos modos).
-ETAPAS = ("descargas", "archivos", "sucursales", "lectura", "normalizacion", "escritura")
+ETAPAS = ("descargas", "archivos", "sucursales", "lectura", "normalizacion", "escritura", "matching")
 # Etapas por las que pasa cada fila de precio: lo que sale de una entra a la siguiente.
 CADENA_FILAS = ("lectura", "normalizacion", "escritura")
 # Etapas por las que pasa cada ZIP de empresa cuando la fuente es un servidor.
@@ -53,6 +58,23 @@ def escribir_resultado(escritor: Escritor, resultado: ResultadoEmpresa) -> Count
         for lote in resultado.lotes:
             contador.update(escritor.guardar_lote(lote))
     return contador
+
+
+def leer_para_matching(con: sqlite3.Connection) -> list[ProductoMatching]:
+    """Todos los productos de la base, con la descripción y la marca ya normalizadas."""
+    productos = [matching.preparar(p) for p in productos_para_matching(con)]
+    log.info("Matching: inicio, %d productos (%d sin EAN)", len(productos), sum(p.ean is None for p in productos))
+    return productos
+
+
+def guardar_matching(escritor: Escritor, productos: list[ProductoMatching], resultados: list[list[Vinculo]]) -> Counter:
+    """Arma los grupos con los vínculos de todos los chunks, los guarda y devuelve el contador de
+    la etapa "matching". Los grupos no dependen de cómo se repartieron los chunks (RNF-2.5)."""
+    equivalencias = matching.agrupar(productos, [v for vinculos in resultados for v in vinculos])
+    escritor.guardar_equivalencias(equivalencias)
+    log.info("Matching: fin, %d productos vinculados en %d grupos",
+             len(equivalencias), len({e.grupo for e in equivalencias}))
+    return matching.contar(productos, equivalencias)
 
 
 def verificar_conteo(reporte: Reporte) -> bool:

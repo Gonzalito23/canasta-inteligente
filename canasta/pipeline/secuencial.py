@@ -8,13 +8,16 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from canasta.config import DB_PATH, TAM_LOTE, ConfigDescargas
+from canasta.config import DB_PATH, TAM_CHUNK_MATCHING, TAM_LOTE, UMBRAL_SIMILITUD, ConfigDescargas
 from canasta.db.conexion import conectar, init_db
 from canasta.models import Descarga, Fuente, Reporte
 from canasta.pipeline.colectores import descargar_en_serie
 from canasta.pipeline.escritor import Escritor
+from canasta.pipeline.matching import crear_tareas, vincular_lote
 from canasta.pipeline.parsers import listar_archivo
-from canasta.pipeline.trabajo import escribir_resultado, procesar_empresa, registrar_reporte
+from canasta.pipeline.trabajo import (
+    escribir_resultado, guardar_matching, leer_para_matching, procesar_empresa, registrar_reporte,
+)
 from canasta.zona import Zona
 
 log = logging.getLogger(__name__)
@@ -33,8 +36,11 @@ def ejecutar(
     limite: int | None = None,
     tam_lote: int = TAM_LOTE,
     descargas: ConfigDescargas = ConfigDescargas(),
+    umbral: float = UMBRAL_SIMILITUD,
+    tam_chunk_matching: int = TAM_CHUNK_MATCHING,
 ) -> Reporte:
-    """Ingesta secuencial. `limite` corta tras N filas en zona (para pruebas rápidas)."""
+    """Ingesta secuencial y, al final, matching de productos sin EAN.
+    `limite` corta tras N filas en zona (para pruebas rápidas)."""
     init_db(db_path)
     con = conectar(db_path)
     escritor = Escritor(con)
@@ -50,6 +56,10 @@ def ejecutar(
             # Se corta después de procesar: no queda ninguna descarga hecha y sin procesar.
             if limite is not None and reporte.etapa("lectura")["salidas"] >= limite:
                 break
+        productos = leer_para_matching(con)
+        resultados = [vincular_lote(lote, candidatos, umbral)
+                      for lote, candidatos in crear_tareas(productos, tam_chunk_matching)]
+        reporte.etapa("matching").update(guardar_matching(escritor, productos, resultados))
     finally:
         escritor.confirmar()        # lo pendiente son siempre empresas completas
         reporte.segundos = round(time.perf_counter() - t0, 2)

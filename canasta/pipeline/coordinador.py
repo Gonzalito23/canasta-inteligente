@@ -11,6 +11,7 @@
 - Apagado ordenado: al activarse `parar` (Ctrl+C) el productor deja de producir y manda los FIN;
   todo lo que ya estaba en curso se termina de procesar y guardar. Un segundo Ctrl+C corta.
 - Las unidades de trabajo son las mismas del modo secuencial (`trabajo.py`).
+- Al terminar la ingesta, el matching reparte sus chunks entre los mismos procesos del pool.
 """
 import asyncio
 import logging
@@ -18,17 +19,23 @@ import multiprocessing
 import signal
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
-from canasta.config import DB_PATH, N_PROCESOS, TAM_COLA, TAM_LOTE, ConfigDescargas
+from canasta.config import (
+    DB_PATH, N_PROCESOS, TAM_CHUNK_MATCHING, TAM_COLA, TAM_LOTE, UMBRAL_SIMILITUD, ConfigDescargas,
+)
 from canasta.db.conexion import conectar, init_db
 from canasta.models import FIN, Fuente, Reporte
 from canasta.pipeline.colectores import Colector, crear_sesion, descargar_todos, listar_mock
 from canasta.pipeline.escritor import Escritor
+from canasta.pipeline.matching import crear_tareas, vincular_lote
 from canasta.pipeline.parsers import listar_archivo
-from canasta.pipeline.trabajo import escribir_resultado, procesar_empresa, registrar_reporte
+from canasta.pipeline.trabajo import (
+    escribir_resultado, guardar_matching, leer_para_matching, procesar_empresa, registrar_reporte,
+)
 from canasta.zona import Zona
 
 log = logging.getLogger(__name__)
@@ -125,6 +132,18 @@ async def _escribir(entrada: asyncio.Queue, productores: int, escritor: Escritor
     log.info("Escritor: fin, %d filas", reporte.etapa("escritura")["salidas"])
 
 
+async def _unificar(pool: ProcessPoolExecutor, escritor: Escritor, hilo: ThreadPoolExecutor,
+                    umbral: float, tam_chunk: int) -> Counter:
+    """Matching: lee y guarda en el hilo del escritor; los chunks se comparan en el pool (RF-5.3)."""
+    loop = asyncio.get_running_loop()
+    productos = await loop.run_in_executor(hilo, leer_para_matching, escritor.con)
+    tareas = crear_tareas(productos, tam_chunk)
+    log.debug("Matching: %d chunks de hasta %d productos", len(tareas), tam_chunk)
+    resultados = await asyncio.gather(
+        *(loop.run_in_executor(pool, vincular_lote, lote, candidatos, umbral) for lote, candidatos in tareas))
+    return await loop.run_in_executor(hilo, guardar_matching, escritor, productos, resultados)
+
+
 async def ejecutar_async(
     fuente: Fuente,
     db_path: Path = DB_PATH,
@@ -133,9 +152,11 @@ async def ejecutar_async(
     tam_lote: int = TAM_LOTE,
     tam_cola: int = TAM_COLA,
     descargas: ConfigDescargas = ConfigDescargas(),
+    umbral: float = UMBRAL_SIMILITUD,
+    tam_chunk_matching: int = TAM_CHUNK_MATCHING,
     parar: asyncio.Event | None = None,
 ) -> Reporte:
-    """Ingesta concurrente. Deja en la base lo mismo que `secuencial.ejecutar` (RF-7.1)."""
+    """Ingesta concurrente y matching. Deja en la base lo mismo que `secuencial.ejecutar` (RF-7.1)."""
     parar = parar or asyncio.Event()
     init_db(db_path)
     reporte = Reporte()
@@ -169,6 +190,11 @@ async def ejecutar_async(
             for _ in range(procesos):
                 tg.create_task(_procesar(cola_descargas, cola_resultados, pool, zona, tam_lote))
             tg.create_task(_escribir(cola_resultados, procesos, escritor, hilo_escritor, reporte))
+        if parar.is_set():
+            log.warning("Ingesta interrumpida: no se hace el matching (queda el de la ingesta anterior).")
+        else:
+            reporte.etapa("matching").update(
+                await _unificar(pool, escritor, hilo_escritor, umbral, tam_chunk_matching))
     except* RuntimeError as grupo:
         raise grupo.exceptions[0] from None   # p. ej. el índice no responde: mensaje claro, sin traza de grupo
     finally:

@@ -102,6 +102,35 @@ class FilaNormalizada:
         return (self.precio_promo or self.precio_lista) / self.cantidad
 
 
+@dataclass(slots=True, frozen=True)
+class ProductoMatching:
+    """Lo que el matching necesita de un producto (RF-5.2). La descripción y la marca llegan como
+    están en la base; `matching.preparar` las reemplaza por su versión normalizada."""
+    codigo: str
+    ean: str | None
+    descripcion: str
+    marca: str
+    cantidad: float | None
+    unidad: str | None
+    empresas: frozenset[str]   # id_comercio de las cadenas que lo venden
+
+
+@dataclass(slots=True, frozen=True)
+class Vinculo:
+    """Dos productos que superan el umbral de similitud (`codigo` < `otro`)."""
+    codigo: str
+    otro: str
+    similitud: float
+
+
+@dataclass(slots=True, frozen=True)
+class Equivalencia:
+    """Un producto y el grupo al que quedó unido: `grupo` es el código del representante."""
+    codigo: str
+    grupo: str
+    similitud: float           # la del mejor vínculo con el que entró al grupo
+
+
 # Centinela de fin de stream entre etapas.
 FIN = None
 

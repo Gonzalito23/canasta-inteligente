@@ -23,6 +23,10 @@ TAM_COLA = 100          # maxsize de las colas -> contrapresión
 TAM_LOTE = 1_000        # filas por lote de normalización y escritura
 FILAS_POR_TRANSACCION = 50_000   # el escritor hace commit cada ~N filas (siempre entre empresas completas)
 
+# Matching de productos sin EAN (RF-5.2, RF-5.3)
+UMBRAL_SIMILITUD = 90.0     # 0-100; con 85 ya se mezclan cortes distintos ("bife ancho" con "bife angosto")
+TAM_CHUNK_MATCHING = 250    # productos sin EAN por tarea enviada a un proceso
+
 # Descargas (colectores asíncronos)
 MOCK_URL = "http://127.0.0.1:8080"
 CONCURRENCIA_DESCARGAS = 16       # descargas simultáneas en total

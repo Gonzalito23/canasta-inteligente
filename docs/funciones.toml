@@ -37,6 +37,9 @@ resumen = "Define las «fichas» que viajan entre las etapas. Todas las etapas h
 "Reporte.sumar" = "Junta otro reporte dentro de este: suma los contadores etapa por etapa y agrega sus fallidos. Así cada {proceso} lleva su propio reporte y al final se unen."
 "Reporte.cuadra" = "Verifica que no se perdió nada: en cada etapa, lo que entró es igual a lo que salió más lo descartado, y lo que sale de una etapa es exactamente lo que entra a la siguiente."
 "ResultadoEmpresa" = "Lo que devuelve un {proceso} al terminar una empresa: sus sucursales dentro de la zona, las filas normalizadas agrupadas en {lotes|lote} y su reporte."
+"ProductoMatching" = "Lo que el {matching} necesita saber de un producto: código, {EAN} (si tiene), descripción, marca, tamaño y qué cadenas lo venden."
+"Vinculo" = "Dos productos de cadenas distintas que se parecen lo suficiente para ser el mismo, con su {similitud}."
+"Equivalencia" = "Un producto y el grupo al que quedó unido por el {matching}. El grupo se nombra con el código de uno de sus productos (su representante)."
 
 [modulos."canasta/zona.py"]
 titulo = "Zona geográfica"
@@ -94,6 +97,7 @@ resumen = "Limpia cada fila de precios: convierte textos en números, lleva la p
 "unidad_base" = "Traduce la forma en que la cadena escribió la unidad («Kg», «gr.», «Lts» y más de 30 variantes) a una unidad base y un factor. Por ejemplo, «gr» es kg con factor 0,001."
 "extraer_presentacion" = "Averigua el tamaño del producto en unidad base. Busca en este orden: el peso o volumen escrito en la descripción (por ejemplo «X 500 GRS», con una {expresión regular}, porque algunas cadenas cargan mal los campos numéricos), el peso o volumen de los campos, la cantidad de unidades de la descripción («X 30 UNI») y, por último, las unidades de los campos."
 "_de_descripcion" = "Busca un tamaño en la descripción. Si encuentra un {pack} («6 X 50 GRS»), usa el total (300 g) solo si lo confirman los campos o el {precio de referencia}; si no, usa el tamaño de una unidad (50 g). Así «LATITUD 33 X 750 CC», que es una botella, no se toma por 33 botellas."
+"quitar_tamano" = "Devuelve el texto sin los tamaños («X 500 GRS», «1 l»), para comparar solo las palabras."
 "cantidades_de_referencia" = "Calcula la cantidad que implica el {precio de referencia} de la cadena: precio de lista dividido precio de referencia. Como las cadenas lo informan de dos maneras distintas, devuelve las dos lecturas posibles."
 "codigo_producto" = "Decide con qué código se identifica el producto. Si tiene un {EAN} real se usa ese, y así el mismo producto se reconoce en todas las cadenas; si no, se arma un código propio de la empresa."
 "normalizar_fila" = "Normaliza una fila: valida el precio de lista, usa la promoción solo si es menor que el precio de lista, y calcula el código y la presentación. Si el precio no sirve, devuelve el motivo del descarte."
@@ -108,6 +112,8 @@ resumen = "Las funciones que hacen el trabajo real de cada empresa. Las usan igu
 "procesar_empresa" = "Hace todo el trabajo pesado de una empresa: la lee, filtra por zona y normaliza sus precios en lotes. Corre dentro de un proceso del {pool de procesos}. Opcionalmente corta después de N filas (solo en el modo secuencial)."
 "escribir_resultado" = "Guarda en la base las sucursales y los precios de una empresa, todo o nada: si algo falla a mitad de camino, la empresa no queda guardada a medias."
 "verificar_conteo" = "Control final de que no se perdió nada: cada etapa cuadra, las filas pasan completas de una etapa a la otra y cada archivo descargado llegó a procesarse. Es lo que imprime «conteo OK»."
+"leer_para_matching" = "Lee de la base todos los productos con las cadenas que los venden, y deja su descripción y su marca listas para comparar."
+"guardar_matching" = "Junta los vínculos que encontraron todos los {chunks|chunk}, arma los grupos, los guarda y devuelve el contador de la etapa «matching». Los grupos son los mismos sin importar cómo se repartió el trabajo ({determinista})."
 "registrar_reporte" = "Al terminar una ingesta, anota en el {registro} los contadores de cada etapa y si el conteo cuadró. Solo se ve si se pide el {nivel de registro} INFO (--log INFO)."
 
 [modulos."canasta/pipeline/escritor.py"]
@@ -120,6 +126,7 @@ resumen = "El único lugar del sistema que escribe en la base. Usa {UPSERT} para
 "Escritor.empresa" = "Envuelve el guardado de una empresa ({context manager}). Si algo falla, deshace la transacción en curso ({rollback}) y limpia la caché; si sale bien, confirma si ya se juntaron suficientes filas."
 "Escritor.confirmar" = "Hace el {commit} (guarda definitivamente) si se juntaron suficientes filas, o siempre si se lo fuerza. Se llama al final, antes de cerrar la base."
 "Escritor.guardar_comercios" = "Guarda o actualiza las sucursales de una empresa."
+"Escritor.guardar_equivalencias" = "Reemplaza los grupos del {matching} por los recién calculados, todo en una sola {transacción}. Como se recalculan enteros en cada ingesta, repetirla no los duplica."
 "Escritor.guardar_lote" = "Guarda un lote de precios. Primero se asegura de que cada producto exista (si dos cadenas lo describen distinto, gana la sucursal de identificador menor, para que el resultado no dependa del orden de llegada; esa misma sucursal también lo actualiza, así que reingestar aplica las correcciones) y después guarda los precios."
 
 [modulos."canasta/pipeline/secuencial.py"]
@@ -128,7 +135,7 @@ resumen = "La versión «de a una cosa por vez» de la ingesta. Es la referencia
 
 [modulos."canasta/pipeline/secuencial.py".funciones]
 "_descargas" = "Según la fuente, devuelve las empresas del ZIP del disco o las va descargando de a una desde el servidor."
-"ejecutar" = "Hace la ingesta completa de a una empresa por vez: obtenerla, procesarla, guardarla y recién entonces pasar a la siguiente. Permite cortar tras N filas (--limite) para pruebas rápidas. Al final confirma lo pendiente y devuelve el reporte."
+"ejecutar" = "Hace la ingesta completa de a una empresa por vez: obtenerla, procesarla, guardarla y recién entonces pasar a la siguiente. Permite cortar tras N filas (--limite) para pruebas rápidas. Después hace el {matching} de los productos sin código de barras, de a un {chunk} por vez. Al final confirma lo pendiente y devuelve el reporte."
 
 [modulos."canasta/pipeline/coordinador.py"]
 titulo = "Modo concurrente"
@@ -143,7 +150,8 @@ resumen = "Organiza la ingesta como una línea de montaje: un productor consigue
 "_procesar" = "Un procesador: toma empresas de la primera cola, manda cada una a un proceso del pool (procesar_empresa) y pone el resultado en la segunda cola. Cuando recibe FIN, le pasa un FIN al escritor y termina."
 "_cerrar" = "Al terminar, confirma lo pendiente y cierra la base. Corre en el {hilo} del escritor."
 "_escribir" = "El escritor: toma resultados de la segunda cola y los guarda en su hilo propio (porque SQLite hace esperar al que escribe). Suma los contadores al reporte. Termina cuando recibió un FIN de cada procesador."
-"ejecutar_async" = "Arma y corre toda la línea de montaje: crea las colas, el hilo del escritor y el pool, lanza todas las tareas juntas con un {TaskGroup} y, pase lo que pase, cierra todo en orden y devuelve el reporte. Si el pool no logra arrancar (en Windows a veces muere un proceso al iniciar), lo descarta y crea otro, hasta 3 veces: todavía no se procesó nada, así que no se pierde ni se repite trabajo."
+"_unificar" = "El {matching} en modo concurrente: lee los productos en el hilo del escritor, reparte los {chunks|chunk} entre los procesos del mismo pool de la ingesta y guarda los grupos, otra vez en el hilo del escritor."
+"ejecutar_async" = "Arma y corre toda la línea de montaje: crea las colas, el hilo del escritor y el pool, lanza todas las tareas juntas con un {TaskGroup}, hace el {matching} con ese mismo pool (salvo que se haya interrumpido con Ctrl+C) y, pase lo que pase, cierra todo en orden y devuelve el reporte. Si el pool no logra arrancar (en Windows a veces muere un proceso al iniciar), lo descarta y crea otro, hasta 3 veces: todavía no se procesó nada, así que no se pierde ni se repite trabajo."
 "ejecutar" = "La puerta de entrada al modo concurrente. Arranca el {event loop} y cambia lo que hace Ctrl+C: el primero pide un apagado ordenado; el segundo corta en el acto."
 "ejecutar.principal" = "{Corrutina|corrutina} principal: instala el manejo de Ctrl+C, corre la ingesta y al final le devuelve a Ctrl+C su comportamiento normal."
 "ejecutar.principal.al_interrumpir" = "Lo que pasa al apretar Ctrl+C ({señal}): la primera vez avisa y activa el {evento} «parar»; la segunda vez corta sin esperar."
@@ -160,8 +168,9 @@ resumen = "Funciones que solo leen la base para mostrar información: buscar pro
 "_sin_tildes" = "Le saca las tildes a un texto, para que buscar «azucar» encuentre «AZÚCAR»."
 "buscar" = "Busca productos cuya descripción o marca tenga todas las palabras pedidas. Muestra primero los que venden más cadenas (los más fáciles de comparar). Se puede filtrar por cadena."
 "_detalle" = "Para un producto, la sucursal más barata de cada cadena."
-"huella" = "Calcula una «huella digital» ({hash} {SHA-256}) de todo el contenido de la base. Si dos ingestas dejan la misma huella, sus bases son idénticas: así se comprueba que el modo concurrente da lo mismo que el secuencial ({determinista})."
-"resumen" = "Cuenta lo que hay cargado: fechas, sucursales, productos y precios, en total y por cadena."
+"productos_para_matching" = "Devuelve todos los productos, ordenados por código, con las cadenas que venden cada uno. Es lo que lee el {matching}."
+"huella" = "Calcula una «huella digital» ({hash} {SHA-256}) de todo el contenido de la base, incluidos los grupos del {matching}. Si dos ingestas dejan la misma huella, sus bases son idénticas: así se comprueba que el modo concurrente da lo mismo que el secuencial ({determinista})."
+"resumen" = "Cuenta lo que hay cargado: fechas, sucursales, productos y precios, en total y por cadena, y cuántos productos quedaron vinculados por {similitud} y en cuántos grupos."
 
 [modulos."canasta/cli.py"]
 titulo = "Línea de comandos"
@@ -170,11 +179,11 @@ resumen = "Lo que se ejecuta al escribir «python -m canasta ...» ({CLI}). Solo
 [modulos."canasta/cli.py".funciones]
 "_zip_mas_reciente" = "Busca en data/raw el ZIP de SEPA más nuevo, para no tener que escribir su nombre."
 "main" = "Define los comandos (initdb, ingesta, resumen, buscar, optimizar) y sus opciones, lee lo que escribió el usuario y ejecuta lo que corresponde. Con --log se elige el {nivel de registro}: con INFO se ve cuándo empieza y termina cada etapa y sus contadores."
-"_ingesta" = "Prepara y lanza una ingesta: valida las opciones; arma la fuente, la zona y la configuración de descargas; elige el modo secuencial o el concurrente, y muestra el reporte, las descargas fallidas y si el conteo dio bien."
+"_ingesta" = "Prepara y lanza una ingesta: valida las opciones (por ejemplo, que el {umbral} de --umbral esté entre 0 y 100); arma la fuente, la zona y la configuración de descargas; elige el modo secuencial o el concurrente, y muestra el reporte, las descargas fallidas y si el conteo dio bien."
 "_miles" = "Escribe un número con punto de miles: 200957 se muestra como «200.957»."
 "_imprimir_reporte" = "Muestra la tabla de la ingesta: por cada etapa, cuánto entró, salió y se descartó (y por qué), y el tiempo total."
 "_pesos" = "Escribe un importe en formato argentino: «$1.234,56»."
-"_imprimir_resumen" = "Muestra como tabla el resultado del comando resumen."
+"_imprimir_resumen" = "Muestra como tabla el resultado del comando resumen, con la cantidad de productos vinculados por {similitud}."
 "_imprimir_busqueda" = "Muestra como tabla el resultado del comando buscar y, si se pidió, el detalle por cadena."
 
 [modulos."mock_server/app.py"]
@@ -255,8 +264,22 @@ resumen = "Regenera todos los experimentos con un solo comando: «python benchma
 
 [modulos."canasta/pipeline/matching.py"]
 titulo = "Etapa 3b: matching de productos"
-resumen = "Unificará los productos sin código de barras entre cadenas, comparando sus descripciones."
-pendiente = "T13"
+resumen = "Reconoce el mismo producto en distintas cadenas. Si tiene {EAN}, ya es uno solo en la base. Si no tiene (frutas, verduras, carnes y fiambres por kilo), compara las descripciones con {rapidfuzz} y une los que superan el {umbral}. El trabajo se reparte en {chunks|chunk} entre {procesos|proceso}."
+
+[modulos."canasta/pipeline/matching.py".funciones]
+"_sin_tildes" = "Le saca las tildes a un texto, para que «ENTRAÑA» y «entrana» se comparen igual."
+"normalizar_texto" = "Deja la descripción lista para comparar: minúsculas, sin tildes ni signos, sin el tamaño (se compara aparte) y sin palabras que no distinguen productos («X», «KG», «DE», «PAQ»…). «queso por salut TREGAR PAQ-1-Kg» queda «queso por salut tregar»."
+"_normalizar_marca" = "Deja la marca lista para comparar. Las marcas que no dicen nada («S/D», «SIN MARCA», «.») quedan vacías."
+"preparar" = "Devuelve el mismo producto con la descripción y la marca ya normalizadas."
+"marcas_compatibles" = "Decide si dos marcas pueden ser la misma: sí si alguna está vacía, si una contiene a la otra (hay cadenas que recortan el nombre) o si se parecen mucho (por un error de tipeo)."
+"_marca_escrita" = "Devuelve la marca si el producto la tiene escrita dentro de su descripción, como en «GRANOLA COTO»."
+"_marca_presente" = "Si un producto tiene su marca escrita en la descripción, exige que la descripción del otro también la nombre. Así «GRANOLA COTO» no se une con «Granola de coco»: los textos se parecen, pero «coto» es una marca y «coco» un ingrediente."
+"_bloque" = "Devuelve el tamaño del producto (unidad y cantidad). Solo se comparan productos del mismo tamaño; los que no tienen tamaño no se comparan."
+"crear_tareas" = "Reparte los productos sin código de barras en {chunks|chunk} y le agrega a cada uno solo los productos de su mismo tamaño, para que cada tarea viaje liviana a su {proceso}. Siempre arma las mismas tareas."
+"vincular_lote" = "La unidad de trabajo del {matching}, la que corre en los procesos: compara cada producto del chunk con los de su tamaño usando la {similitud} de {rapidfuzz}, y devuelve los pares que llegan al {umbral}, son de cadenas distintas y tienen marcas compatibles."
+"agrupar" = "Arma los grupos uniendo los pares de mayor a menor similitud. Nunca junta dos productos de la misma cadena (para una cadena, dos códigos son dos productos) ni dos códigos de barras distintos. El representante del grupo es el producto con código de barras, o el de menor código."
+"agrupar.raiz" = "Devuelve el representante actual del grupo de un producto, siguiendo las uniones hechas hasta ahora."
+"contar" = "Arma el contador de la etapa «matching»: entran los productos sin código de barras y salen los que quedaron en un grupo. Los demás no se pierden: siguen en la base, sin vincular."
 
 [modulos."canasta/optimizador/optimizador.py"]
 titulo = "Optimizador"
@@ -270,6 +293,11 @@ pendiente = "T21"
 
 
 [glosario]
+"matching" = "Reconocer que dos productos de cadenas distintas son el mismo, aunque cada una lo identifique y lo describa a su manera."
+"similitud" = "Puntaje de 0 a 100 que dice cuánto se parecen dos textos: 100 si tienen las mismas palabras, aunque estén en otro orden."
+"rapidfuzz" = "Biblioteca de Python que calcula la {similitud} entre textos muy rápido."
+"umbral" = "Puntaje mínimo de {similitud} para considerar que dos productos son el mismo. Por defecto 90; se cambia con --umbral."
+"chunk" = "Porción de trabajo que se manda junta a un {proceso}. Mandar de a muchos productos por vez evita pagar el costo de comunicación por cada uno."
 "pack" = "Varias unidades iguales vendidas juntas, escrito «6 X 50 GRS»: 6 unidades de 50 g, 300 g en total."
 "precio de referencia" = "Precio por kilo, litro o unidad que la cadena informa en SEPA junto al precio de lista. Dividiendo uno por otro se obtiene la cantidad del envase."
 "desvío estándar" = "Cuánto se alejan en promedio las repeticiones de una medición entre sí. Si es chico, la medición es confiable."

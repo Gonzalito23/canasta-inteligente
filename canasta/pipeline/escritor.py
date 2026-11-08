@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from canasta.config import FILAS_POR_TRANSACCION
-from canasta.models import Comercio, FilaNormalizada, contador_etapa
+from canasta.models import Comercio, Equivalencia, FilaNormalizada, contador_etapa
 
 log = logging.getLogger(__name__)
 
@@ -98,3 +98,12 @@ class Escritor:
         self.con.executemany(_SQL_PRECIO, precios)
         self._sin_confirmar += len(precios)
         return contador_etapa(entradas=len(lote), salidas=len(precios))
+
+    def guardar_equivalencias(self, equivalencias: list[Equivalencia]) -> None:
+        """Reemplaza los grupos del matching por los recién calculados, en una sola transacción:
+        se recalculan enteros en cada ingesta, así que reingestar no los duplica."""
+        self.confirmar()
+        with self.con:
+            self.con.execute("DELETE FROM equivalencia")
+            self.con.executemany("INSERT INTO equivalencia (codigo, grupo, similitud) VALUES (?, ?, ?)",
+                                 [(e.codigo, e.grupo, e.similitud) for e in equivalencias])

@@ -3,7 +3,9 @@ import argparse
 import logging
 from pathlib import Path
 
-from canasta.config import CENTRO, DATA_DIR, DB_PATH, MOCK_URL, N_PROCESOS, NIVEL_LOG, RADIO_KM, ConfigDescargas
+from canasta.config import (
+    CENTRO, DATA_DIR, DB_PATH, MOCK_URL, N_PROCESOS, NIVEL_LOG, RADIO_KM, UMBRAL_SIMILITUD, ConfigDescargas,
+)
 from canasta.models import Fuente
 from canasta.zona import Zona
 
@@ -37,6 +39,8 @@ def main(argv: list[str] | None = None) -> None:
     p_ing.add_argument("--reintentos", type=int, default=d.reintentos)
     p_ing.add_argument("--timeout", type=float, default=d.timeout, help="segundos por pedido")
     p_ing.add_argument("--limite", type=int, help="cortar tras N filas en zona (solo con --secuencial)")
+    p_ing.add_argument("--umbral", type=float, default=UMBRAL_SIMILITUD,
+                       help="similitud mínima (0 a 100) para vincular productos sin EAN entre cadenas")
 
     sub.add_parser("resumen", help="qué hay cargado en la base")
 
@@ -81,6 +85,8 @@ def _ingesta(args) -> None:
     if args.limite is not None and not args.secuencial:
         raise SystemExit("--limite solo funciona con --secuencial: en el modo concurrente las empresas "
                          "se procesan a la vez y el corte no sería reproducible.")
+    if not 0 <= args.umbral <= 100:
+        raise SystemExit("--umbral va de 0 a 100 (por defecto, %g)." % UMBRAL_SIMILITUD)
     if args.fuente == "archivo":
         archivo = args.archivo or _zip_mas_reciente()
         if archivo is None:
@@ -96,9 +102,10 @@ def _ingesta(args) -> None:
                           reintentos=args.reintentos, timeout=args.timeout)
     try:
         if args.secuencial:
-            reporte = secuencial.ejecutar(fuente, args.db, zona, args.limite, descargas=cfg)
+            reporte = secuencial.ejecutar(fuente, args.db, zona, args.limite, descargas=cfg, umbral=args.umbral)
         else:
-            reporte = coordinador.ejecutar(fuente, args.db, zona, procesos=args.procesos, descargas=cfg)
+            reporte = coordinador.ejecutar(fuente, args.db, zona, procesos=args.procesos, descargas=cfg,
+                                           umbral=args.umbral)
     except RuntimeError as e:
         raise SystemExit(str(e)) from None
     modo = "secuencial" if args.secuencial else f"concurrente, {args.procesos} procesos"
@@ -140,7 +147,8 @@ def _pesos(x: float) -> str:
 
 def _imprimir_resumen(r: dict) -> None:
     print(f"Fechas: {', '.join(r['fechas']) or '-'}")
-    print(f"Sucursales: {r['sucursales']}   Productos: {r['productos']}   Precios: {r['precios']}\n")
+    print(f"Sucursales: {r['sucursales']}   Productos: {r['productos']}   Precios: {r['precios']}")
+    print(f"Vinculados por similitud: {r['vinculados'][0]} productos en {r['vinculados'][1]} grupos\n")
     print(f"{'Cadena':<45} {'Sucursales':>10} {'Productos':>10} {'Precios':>10}")
     for cadena, suc, prod, prec in r["por_cadena"]:
         print(f"{cadena[:45]:<45} {suc:>10} {prod:>10} {prec:>10}")
