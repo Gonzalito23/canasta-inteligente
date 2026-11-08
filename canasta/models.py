@@ -193,6 +193,7 @@ class ResultadoOptimizacion:
     mejor_unica: OpcionCompra
     ranking: list[OpcionCompra]          # modo A: todas las sucursales, de la más barata a la más cara
     no_encontrados: list[ItemLista]
+    sucursales: list[Comercio]           # las de la canasta, para mostrar nombres y direcciones
 
     @property
     def promedio(self) -> float:

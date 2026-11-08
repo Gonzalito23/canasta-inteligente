@@ -194,6 +194,9 @@ resumen = "Lo que se ejecuta al escribir «python -m canasta ...» ({CLI}). Solo
 "_zip_mas_reciente" = "Busca en data/raw el ZIP de SEPA más nuevo, para no tener que escribir su nombre."
 "main" = "Define los comandos (initdb, ingesta, resumen, buscar, optimizar) y sus opciones, lee lo que escribió el usuario y ejecuta lo que corresponde. Con --log se elige el {nivel de registro}: con INFO se ve cuándo empieza y termina cada etapa y sus contadores."
 "_ingesta" = "Prepara y lanza una ingesta: valida las opciones (por ejemplo, que el {umbral} de --umbral esté entre 0 y 100); arma la fuente, la zona y la configuración de descargas; elige el modo secuencial o el concurrente, y muestra el reporte, las descargas fallidas y si el conteo dio bien."
+"_optimizar" = "Prepara y lanza el comando optimizar: valida las opciones (k entre 1 y 3, que exista la lista y la base), llama al optimizador y muestra el resultado."
+"_nombre" = "Arma el nombre de una sucursal para mostrar, sin repetir la cadena si ya está en el nombre."
+"_imprimir_optimizacion" = "Muestra el resultado del optimizador: la mejor opción con sus sucursales, el detalle por ítem (sucursal, precio, precio por kilo o litro y subtotal), los ítems no encontrados, el ahorro frente a la mejor sucursal única, al promedio y a la más cara, y la fuente de los datos con el aviso de que los precios son los informados por las cadenas (RF-9.3)."
 "_miles" = "Escribe un número con punto de miles: 200957 se muestra como «200.957»."
 "_imprimir_reporte" = "Muestra la tabla de la ingesta: por cada etapa, cuánto entró, salió y se descartó (y por qué), y el tiempo total."
 "_pesos" = "Escribe un importe en formato argentino: «$1.234,56»."
@@ -309,6 +312,13 @@ resumen = "Convierte la lista que escribe la persona en una Canasta: elige un pr
 "_comienzo" = "Mide cuánto del comienzo de la descripción coincide con el ítem: todas sus palabras en orden, solo la primera o ninguna. Así «tomate perita» elige «TOMATE PERITA X KG» y no «TOMATE PELADO PERITA»."
 "resolver" = "Busca un producto para cada ítem de la lista. Devuelve los encontrados y, aparte, los que no se encontraron (RF-8.2)."
 "cargar_canasta" = "Arma la Canasta: resuelve la lista y busca el precio de cada ítem en cada sucursal. Si el producto está en un grupo del {matching}, toma el más barato del grupo; si hay precios de varias fechas, el más reciente. Solo entran las sucursales que venden algún ítem."
+
+[modulos."canasta/optimizador/servicio.py"]
+titulo = "Optimizador: punto de entrada"
+resumen = "La única función que usan la línea de comandos y la página web para optimizar una lista. Así las dos dan siempre el mismo resultado (RNF-1.6)."
+
+[modulos."canasta/optimizador/servicio.py".funciones]
+"optimizar_lista" = "Recibe el texto de la lista, la resuelve contra la base y devuelve la mejor forma de comprarla con el ahorro."
 
 [modulos."canasta/optimizador/optimizador.py"]
 titulo = "Optimizador"

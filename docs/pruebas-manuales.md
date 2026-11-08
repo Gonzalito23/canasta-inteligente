@@ -214,6 +214,29 @@ procesan a la vez y el corte no sería reproducible.
 Remove-Item data\guia.db*, data\cmp_*.db*, data\corte.db*
 ```
 
-## Qué todavía no se puede probar
+## 9. Optimizar una lista de compras
 
-- `optimizar` (lista de compras → mejor supermercado): T14–T16.
+Necesita la base con una ingesta hecha (`data\canasta.db`). Crear `lista.txt` con un producto por
+renglón y una cantidad opcional:
+
+```
+2 x leche entera 1 l
+yerba 1 kg
+tomate perita 1 kg
+papa
+unicornio azul
+```
+
+```
+python -m canasta optimizar lista.txt --k 2
+```
+
+Muestra la mejor opción (hasta 2 sucursales), qué producto se eligió para cada renglón, en qué
+sucursal conviene y a qué precio, «unicornio azul» como no encontrado, el ahorro frente a la mejor
+sucursal única, al promedio y a la más cara, y al final la fuente (SEPA, CC BY 4.0) con el aviso de
+precios informados por las cadenas. Para probar:
+
+- `--k 1`: una sola sucursal; si le falta algún ítem, aparece «no se consigue» con su penalización.
+- `--costo-fijo 5000`: cada sucursal adicional suma $5.000; con un valor alto gana una sola.
+- `--k 4`: responde que k va de 1 a 3.
+- Un ítem ambiguo («tomate perita» sin tamaño) puede elegir el envasado: agregarle el tamaño lo resuelve.

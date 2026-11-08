@@ -4,7 +4,8 @@ import logging
 from pathlib import Path
 
 from canasta.config import (
-    CENTRO, DATA_DIR, DB_PATH, MOCK_URL, N_PROCESOS, NIVEL_LOG, RADIO_KM, UMBRAL_SIMILITUD, ConfigDescargas,
+    ATRIBUCION, AVISO_PRECIOS, CENTRO, COSTO_FIJO, DATA_DIR, DB_PATH, K_COMERCIOS, K_MAXIMO, M_CANDIDATAS, MOCK_URL,
+    N_PROCESOS, NIVEL_LOG, RADIO_KM, UMBRAL_SIMILITUD, ConfigDescargas,
 )
 from canasta.models import Fuente
 from canasta.zona import Zona
@@ -50,9 +51,16 @@ def main(argv: list[str] | None = None) -> None:
     p_bus.add_argument("--cadena", help="solo productos que vende esta cadena (texto parcial)")
     p_bus.add_argument("--detalle", action="store_true", help="mostrar el precio en cada cadena")
 
-    p_opt = sub.add_parser("optimizar", help="canasta óptima para una lista")
-    p_opt.add_argument("lista", help="archivo de texto, un producto por línea")
-    p_opt.add_argument("--k", type=int, default=1, help="máximo de comercios a combinar")
+    p_opt = sub.add_parser("optimizar", help="dónde conviene comprar una lista y cuánto se ahorra")
+    p_opt.add_argument("lista", type=Path, help='archivo de texto, un producto por renglón: "2 x leche entera 1 l"')
+    p_opt.add_argument("--k", type=int, default=K_COMERCIOS, help=f"máximo de sucursales a combinar (1 a {K_MAXIMO})")
+    p_opt.add_argument("--m", type=int, default=M_CANDIDATAS,
+                       help="sucursales candidatas: las más baratas comprando todo en una sola")
+    p_opt.add_argument("--costo-fijo", type=float, default=COSTO_FIJO, help="$ por cada sucursal adicional (traslado)")
+    p_opt.add_argument("--penalizacion", type=float,
+                       help="$ por unidad faltante (por defecto, el precio más caro de ese producto en la zona)")
+    p_opt.add_argument("--procesos", type=int, default=N_PROCESOS,
+                       help="procesos para evaluar las combinaciones (solo si son muchas)")
 
     args = parser.parse_args(argv)
     logging.basicConfig(level=args.log, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
@@ -75,7 +83,7 @@ def main(argv: list[str] | None = None) -> None:
             _imprimir_busqueda(consultas.buscar(con, " ".join(args.texto), args.limite, args.cadena), args.detalle)
         con.close()
     else:
-        raise SystemExit(f"'{args.comando}' todavía no está implementado")
+        _optimizar(args)
 
 
 def _ingesta(args) -> None:
@@ -120,6 +128,72 @@ def _ingesta(args) -> None:
     if reporte.interrumpido:
         print("\nIngesta interrumpida: se guardó completo todo lo que estaba en curso.")
     print("conteo OK" if verificar_conteo(reporte) else "¡ERROR: se perdieron filas!")
+
+
+def _optimizar(args) -> None:
+    from canasta.db.conexion import conectar
+    from canasta.optimizador.servicio import optimizar_lista
+
+    if not 1 <= args.k <= K_MAXIMO:
+        raise SystemExit(f"--k va de 1 a {K_MAXIMO}: es la cantidad máxima de sucursales en las que comprar.")
+    if args.m < 1:
+        raise SystemExit("--m tiene que ser al menos 1.")
+    if not args.lista.exists():
+        raise SystemExit(f"No existe la lista {args.lista}: escribí un archivo de texto con un producto por renglón.")
+    if not args.db.exists():
+        raise SystemExit(f"No existe {args.db}; corré primero: python -m canasta ingesta")
+    con = conectar(args.db)
+    try:
+        resultado = optimizar_lista(con, args.lista.read_text(encoding="utf-8"), k=args.k, m=args.m,
+                                    costo_fijo=args.costo_fijo, penalizacion=args.penalizacion,
+                                    procesos=args.procesos)
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
+    finally:
+        con.close()
+    _imprimir_optimizacion(resultado)
+
+
+def _nombre(comercio) -> str:
+    """"Hipermercado Carrefour Mar del Plata"; sin repetir la cadena si ya está en el nombre."""
+    if comercio.cadena.lower() in comercio.nombre.lower():
+        return comercio.nombre
+    return f"{comercio.cadena} {comercio.nombre}"
+
+
+def _imprimir_optimizacion(r) -> None:
+    sucursales = {s.id: s for s in r.sucursales}
+    mejor = r.mejor
+    n = len(mejor.sucursales)
+    print(f"Mejor opción: {_pesos(mejor.total)} en {n} sucursal{'es' if n > 1 else ''}")
+    for i, s in enumerate(mejor.sucursales, 1):
+        c = sucursales[s]
+        direccion = ", ".join(x for x in (c.direccion, c.localidad) if x)
+        print(f"  [{i}] {_nombre(c)}" + (f" ({direccion})" if direccion else ""))
+    marca = {s: str(i) for i, s in enumerate(mejor.sucursales, 1)}
+    print(f"\n{'Ítem':<26} {'Producto elegido':<44} {'Suc.':>4} {'Precio':>12} {'$/kg·l·un':>12} {'Subtotal':>12}")
+    for c in mejor.detalle:
+        item = f"{c.item.item.cantidad} x {c.item.item.texto}"
+        if c.sucursal is None:
+            print(f"{item[:26]:<26} {c.item.descripcion[:44]:<44} {'-':>4} {'no se consigue':>12} {'':>12} "
+                  f"{_pesos(c.subtotal):>12}")
+            continue
+        por_unidad = _pesos(c.precio_por_unidad) if c.precio_por_unidad else "-"
+        print(f"{item[:26]:<26} {c.item.descripcion[:44]:<44} {marca[c.sucursal]:>4} {_pesos(c.precio):>12} "
+              f"{por_unidad:>12} {_pesos(c.subtotal):>12}")
+    if mejor.faltantes:
+        print(f"({mejor.faltantes} ítem(s) no se consiguen: se suma una penalización por cada uno)")
+    if r.no_encontrados:
+        print(f"\nNo encontrados: {', '.join(i.texto for i in r.no_encontrados)}"
+              "  (probá con otras palabras: python -m canasta buscar ...)")
+    unica, cara = r.mejor_unica, r.ranking[-1]
+    print("\nAhorro:")
+    print(f"  frente a la mejor sucursal única ({_nombre(sucursales[unica.sucursales[0]])}, "
+          f"{_pesos(unica.total)}): {_pesos(r.ahorro_vs_unica)}")
+    print(f"  frente al promedio de {len(r.ranking)} sucursales ({_pesos(r.promedio)}): {_pesos(r.ahorro_vs_promedio)}")
+    print(f"  frente a la más cara ({_nombre(sucursales[cara.sucursales[0]])}, {_pesos(cara.total)}): "
+          f"{_pesos(r.ahorro_vs_mas_cara)}")
+    print(f"\n{ATRIBUCION}. {AVISO_PRECIOS}")
 
 
 def _miles(n: int) -> str:

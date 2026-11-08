@@ -51,6 +51,10 @@ REINTENTOS = 3                    # reintentos después del primer intento
 BACKOFF_BASE = 0.5                # segundos; la espera se duplica en cada reintento
 TIMEOUT_HTTP = 10                 # segundos por pedido
 
+# Atribución de la fuente (RF-9.3, RNF-10.1): la muestran la CLI y la web junto al resultado.
+ATRIBUCION = "Fuente: SEPA / Precios Claros, Secretaría de Comercio (CC BY 4.0)"
+AVISO_PRECIOS = "Aviso: precios informados por las cadenas; pueden diferir de los de la góndola."
+
 # Logging (RNF-9.5): DEBUG, INFO, WARNING o ERROR. La CLI lo cambia con --log.
 NIVEL_LOG = os.environ.get("CANASTA_LOG", "WARNING")
 

@@ -261,3 +261,55 @@ def test_poco_trabajo_no_levanta_procesos(monkeypatch):
     monkeypatch.setattr(modulo, "ProcessPoolExecutor", no_usar)
     r = optimizar(canasta(), k=2, procesos=4, min_paralelo=19)
     assert r.mejor.sucursales == ("A", "C")
+
+
+# --- T16: comando optimizar (RF-8.6, RF-9.1, RF-9.3) --------------------------------------------
+
+def _optimizar_cli(base, tmp_path, capsys, *opciones, lista="2 x leche entera 1 l\nazucar\ntomate perita\nunicornio\n"):
+    from canasta import cli
+    archivo = tmp_path / "lista.txt"
+    archivo.write_text(lista, encoding="utf-8")
+    cli.main(["--db", str(tmp_path / "c.db"), "optimizar", str(archivo), *opciones])
+    return capsys.readouterr().out
+
+
+def test_cli_optimizar(base, tmp_path, capsys):
+    """El mismo caso de test_cargar_canasta_y_optimizar: {Carrefour, Coto} = $5.600 frente a
+    Carrefour sola $5.800, promedio (5800 + 6200 + 6200) / 3 = $6.066,67 y la más cara $6.200."""
+    salida = _optimizar_cli(base, tmp_path, capsys, "--k", "2")
+    assert "Mejor opción: $5.600,00 en 2 sucursales" in salida
+    assert "Carrefour Constitución" in salida and "Coto Juan B. Justo" in salida
+    assert "No encontrados: unicornio" in salida
+    assert "LECHE ENTERA SERENISIMA 1 L" in salida and "$1.300,00" in salida
+    assert "frente a la mejor sucursal única (Carrefour Constitución, $5.800,00): $200,00" in salida
+    assert "frente al promedio de 3 sucursales ($6.066,67): $466,67" in salida
+    assert "frente a la más cara (" in salida and "$6.200,00): $600,00" in salida
+    assert "Fuente: SEPA / Precios Claros, Secretaría de Comercio (CC BY 4.0)" in salida
+    assert "precios informados por las cadenas" in salida
+
+
+def test_cli_optimizar_k_1_muestra_faltantes(base, tmp_path, capsys):
+    salida = _optimizar_cli(base, tmp_path, capsys, "--k", "1")
+    assert "Mejor opción: $5.800,00 en 1 sucursal" in salida
+    assert "no se consigue" in salida          # el tomate no está en Carrefour
+
+
+@pytest.mark.parametrize("opciones, mensaje", [
+    (("--k", "4"), "--k va de 1 a 3"),
+    (("--m", "0"), "--m tiene que ser al menos 1"),
+])
+def test_cli_optimizar_valida_opciones(base, tmp_path, capsys, opciones, mensaje):
+    with pytest.raises(SystemExit, match=mensaje):
+        _optimizar_cli(base, tmp_path, capsys, *opciones)
+
+
+def test_cli_optimizar_lista_inexistente(tmp_path):
+    from canasta import cli
+    init_db(tmp_path / "c.db")
+    with pytest.raises(SystemExit, match="No existe la lista"):
+        cli.main(["--db", str(tmp_path / "c.db"), "optimizar", str(tmp_path / "no.txt")])
+
+
+def test_cli_optimizar_nada_encontrado(base, tmp_path, capsys):
+    with pytest.raises(SystemExit, match="ningún ítem"):
+        _optimizar_cli(base, tmp_path, capsys, lista="unicornio\n")

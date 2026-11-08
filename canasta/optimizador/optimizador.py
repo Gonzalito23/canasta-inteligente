@@ -153,4 +153,5 @@ def optimizar(
         mejor_unica=ranking[0],
         ranking=ranking,
         no_encontrados=canasta.no_encontrados,
+        sucursales=canasta.sucursales,
     )
