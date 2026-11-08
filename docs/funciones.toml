@@ -311,6 +311,26 @@ resumen = "Mide cuánto se acelera el optimizador al repartir las {combinaciones
 "resumir" = "Agrupa las repeticiones y calcula {mediana}, {desvío estándar}, {speedup} y {eficiencia} contra 1 proceso, y si todas eligieron la misma opción."
 "graficar" = "Dibuja el {speedup} según la cantidad de procesos, un panel por configuración y una línea por cantidad de ítems, junto a la línea ideal."
 
+[modulos."benchmarks/e5_pipeline.py"]
+titulo = "Mediciones: E5, E6 y E7 (ingesta completa)"
+resumen = "Corre la ingesta real de punta a punta. E5 compara la versión secuencial con la concurrente (tiempo total y tiempo hasta guardar la primera empresa), con el {mock} y con el archivo real de SEPA. E6 prueba la {contrapresión}: colas de 1, 10, 100 y 1.000 lugares, midiendo memoria y tiempo. E7 comprueba que el resultado es correcto: la misma base, con el mismo {hash}, en secuencial y con 1, 2, 4 y 8 {procesos|proceso}, sin filas perdidas."
+
+[modulos."benchmarks/e5_pipeline.py".funciones]
+"_primer_resultado" = "Toma el tiempo en que se terminó de guardar la primera empresa, en los dos modos. Envuelve la misma función de guardado que usa la ingesta mientras dura la medición y después la deja como estaba ({context manager})."
+"_primer_resultado.envuelta" = "Guarda como siempre y, la primera vez, anota la hora."
+"ingestar" = "Corre una ingesta completa, secuencial o concurrente, con la cantidad de procesos y el tamaño de {cola} pedidos."
+"_huella_y_precios" = "Lee el {hash} de la base y cuántos precios quedaron guardados."
+"correr_e5" = "Hace el experimento E5 completo: por cada fuente (el mock con 50 y 200 sucursales y, si hay, el ZIP real) corre las dos versiones (1 vez de calentamiento y 5 que se cuentan) y guarda e5_pipeline.csv, e5_resumen.csv y el gráfico."
+"_fuente" = "Prepara la fuente de una corrida: levanta el mock en otro {proceso} o usa el ZIP del disco."
+"resumir_e5" = "Agrupa las repeticiones y calcula {mediana}, {desvío estándar}, {speedup} y {eficiencia} del total y del primer resultado contra la versión secuencial, y si las dos guardaron los mismos precios."
+"graficar_e5" = "Dibuja barras del tiempo total y del tiempo hasta el primer resultado, por fuente y por versión."
+"correr_e6" = "Hace el experimento E6 completo: con el mock respondiendo sin demora (así el guardado es la etapa lenta) corre la ingesta concurrente con cada tamaño de cola y mide la memoria del programa principal, donde viven las colas. Guarda e6_contrapresion.csv, e6_resumen.csv y el gráfico."
+"resumir_e6" = "Calcula la {mediana} y el {desvío estándar} del tiempo y de la memoria máxima para cada tamaño de cola."
+"graficar_e6" = "Dibuja la memoria máxima y el tiempo según el tamaño de la cola."
+"correr_e7" = "Hace el experimento E7 completo: la misma entrada (con errores en algunos pedidos, siempre los mismos) con la versión secuencial y con 1, 2, 4 y 8 procesos, cinco veces. Guarda e7_correccion.csv, e7_resumen.csv y el gráfico."
+"resumir_e7" = "Por variante, dice si todas las corridas dieron el mismo {hash} que la secuencial y si se perdió alguna fila."
+"graficar_e7" = "Dibuja los precios guardados por variante, en verde si el hash coincide con el de la secuencial."
+
 [modulos."benchmarks/evaluar_matching.py"]
 titulo = "Evaluación del matching"
 resumen = "Mide qué tan bien acierta el {matching} (RF-5.4): arma una muestra de 100 productos reales con su candidato más parecido de otra cadena, para que una persona marque a mano si son el mismo producto, y después calcula la {precisión} y el {recall} con varios {umbrales|umbral}."
@@ -336,13 +356,17 @@ resumen = "Provoca un problema real del proyecto y muestra cómo quedó resuelto
 
 [modulos."benchmarks/run_all.py"]
 titulo = "Mediciones: script único"
-resumen = "Regenera todos los experimentos con un solo comando: «python benchmarks/run_all.py». Corre E1 a E4; E5 a E7 se agregan en T20."
+resumen = "Regenera todos los experimentos con un solo comando: «python benchmarks/run_all.py». Corre E1 a E7."
 
 [modulos."benchmarks/run_all.py".funciones]
 "_e1" = "Corre E1 completo o, con --rapido, una versión corta."
 "_e2" = "Corre E2 completo o, con --rapido, una versión corta."
 "_e3" = "Corre E3 completo o, con --rapido, una versión corta."
 "_e4" = "Corre E4 completo o, con --rapido, una versión corta."
+"_zip_sepa" = "Busca el ZIP de SEPA más reciente en data/raw, para que E5 también mida con datos reales. Si no hay, E5 usa solo el mock."
+"_e5" = "Corre E5 completo o, con --rapido, una versión corta."
+"_e6" = "Corre E6 completo o, con --rapido, una versión corta."
+"_e7" = "Corre E7 completo o, con --rapido, una versión corta."
 "main" = "Lee las opciones (--experimentos para elegir cuáles correr, --rapido para una versión corta de prueba, --salida para otra carpeta), guarda los datos de la máquina y corre los experimentos elegidos."
 
 # Módulos que todavía no tienen funciones: al implementarlos, se saca «pendiente» y se agregan sus funciones.

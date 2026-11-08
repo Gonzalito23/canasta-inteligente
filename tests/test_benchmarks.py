@@ -1,10 +1,10 @@
-"""T11 y T17: los benchmarks corren de punta a punta (en miniatura) y sus cálculos son correctos."""
+"""T11, T17 y T20: los benchmarks corren de punta a punta (en miniatura) y sus cálculos son correctos."""
 import csv
 import json
 
 import pytest
 
-from benchmarks import comun, e1_descargas, e2_matching, e4_optimizador
+from benchmarks import comun, e1_descargas, e2_matching, e4_optimizador, e5_pipeline
 
 
 def test_percentil_y_mediana():
@@ -102,7 +102,43 @@ def test_run_all_elige_experimentos(tmp_path, monkeypatch):
     from benchmarks import run_all
     llamados = []
     monkeypatch.setattr(run_all, "EXPERIMENTOS", {n: (lambda salida, rapido, n=n: llamados.append((n, rapido)))
-                                                  for n in ("E1", "E2", "E3", "E4")})
+                                                  for n in ("E1", "E2", "E3", "E4", "E5", "E6", "E7")})
     run_all.main(["--salida", str(tmp_path), "--experimentos", "e2,E4", "--rapido"])
     assert llamados == [("E2", True), ("E4", True)]
     assert (tmp_path / "entorno.json").exists()
+
+
+def test_e5_en_miniatura(tmp_path):
+    """Secuencial y concurrente guardan los mismos precios; se mide el primer resultado."""
+    resumen = e5_pipeline.correr_e5(tmp_path, endpoints=(6,), latencia_ms=5, productos=40, procesos=2,
+                                    calentamiento=0, repeticiones=1)
+    assert {r["modo"] for r in resumen} == {"secuencial", "concurrente"}
+    assert all(r["conteo_ok"] and r["mismos_precios"] for r in resumen)
+    assert all(0 < r["primer_resultado_s"] <= r["mediana_s"] for r in resumen)
+    assert (tmp_path / "e5_pipeline.png").stat().st_size > 0
+
+
+def test_e5_deja_la_funcion_original():
+    """El cronómetro del primer resultado envuelve escribir_resultado solo mientras mide."""
+    from canasta.pipeline import coordinador, secuencial, trabajo
+    with e5_pipeline._primer_resultado():
+        assert secuencial.escribir_resultado is not trabajo.escribir_resultado
+    assert secuencial.escribir_resultado is coordinador.escribir_resultado is trabajo.escribir_resultado
+
+
+def test_e6_en_miniatura(tmp_path):
+    resumen = e5_pipeline.correr_e6(tmp_path, colas=(1, 50), endpoints=10, productos=50, procesos=2,
+                                    calentamiento=0, repeticiones=1)
+    assert [r["tam_cola"] for r in resumen] == [1, 50]
+    assert all(r["conteo_ok"] and r["mem_pico_mb"] > 0 for r in resumen)
+    assert len({r["precios"] for r in resumen}) == 1
+    assert (tmp_path / "e6_contrapresion.png").stat().st_size > 0
+
+
+def test_e7_en_miniatura(tmp_path):
+    """Mismo hash con el secuencial y con 1 y 2 procesos, aun con errores en el mock (RNF-2.5)."""
+    resumen = e5_pipeline.correr_e7(tmp_path, procesos=(1, 2), endpoints=10, productos=40, tasa_error=0.3,
+                                    repeticiones=1)
+    assert len(resumen) == 3
+    assert all(r["igual_a_secuencial"] and r["conteo_ok"] and r["filas_perdidas"] == 0 for r in resumen)
+    assert (tmp_path / "e7_correccion.png").stat().st_size > 0
