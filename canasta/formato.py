@@ -7,6 +7,11 @@ def pesos(x: float) -> str:
     return "$" + f"{x:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
 
 
+def kilometros(x: float) -> str:
+    """Distancia con un decimal y coma: 5.94 -> "5,9 km"."""
+    return f"{x:.1f}".replace(".", ",") + " km"
+
+
 # SEPA informa algunas banderas sin la empresa ("Market"): se muestran con el nombre que conoce la gente.
 _NOMBRES_CADENA = {"Market": "Carrefour Market", "Express": "Carrefour Express"}
 

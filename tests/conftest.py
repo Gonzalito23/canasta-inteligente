@@ -68,8 +68,11 @@ def base(tmp_path):
     init_db(db)
     con = conectar(db)
     e = Escritor(con)
-    e.guardar_comercios([Comercio("9-1-1", "Vea", "Vea Centro"), Comercio("10-1-1", "Carrefour", "Carrefour Constitución"),
-                         Comercio("12-1-1", "Coto", "Coto Juan B. Justo")])
+    # Coordenadas reales de la zona: desde San Luis y Alberti (-38.0, -57.55), Vea queda a ~0,2 km,
+    # Carrefour a ~5,7 km y Coto a ~9,3 km (las usan los tests de sucursales cercanas).
+    e.guardar_comercios([Comercio("9-1-1", "Vea", "Vea Centro", lat=-38.0016, lon=-57.5502),
+                         Comercio("10-1-1", "Carrefour", "Carrefour Constitución", lat=-37.9539, lon=-57.5792),
+                         Comercio("12-1-1", "Coto", "Coto Juan B. Justo", lat=-38.0794, lon=-57.5833)])
     e.guardar_lote([
         # leche: la de 3 cadenas debe ganarle a la de 1, aunque sea más cara
         _fila("9-1-1", "7790000000011", "LECHE ENTERA SERENISIMA 1 L", 1.0, "l", 1500),

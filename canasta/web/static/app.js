@@ -1,7 +1,10 @@
 // Canasta Inteligente: la herramienta de la página. Busca productos mientras se escribe
 // (GET /sugerencias), arma la canasta con sus cantidades y la vuelve a calcular en cada cambio
 // (POST /optimizar con los productos elegidos). La página trae el resultado de la lista inicial
-// ya escrito, así se ve completo aunque este script no corra.
+// ya escrito, así se ve completo aunque este script no corra. Con una ubicación en el mapa
+// (cerca.js), el cálculo se hace solo en las sucursales más cercanas.
+
+import { iniciarCerca } from './cerca.js';
 
 const raiz = document.querySelector('[data-app]');
 if (raiz) iniciar(raiz);
@@ -23,6 +26,7 @@ function iniciar(app) {
   const canasta = inicial.map(([codigo, descripcion, presentacion, cantidad]) => ({ codigo, descripcion, presentacion, cantidad }));
 
   let sugeridas = [], marcada = -1, pedidoSug = 0, pedidoOpt = 0, esperaSug, esperaOpt;
+  const cerca = iniciarCerca(document.querySelector('[data-cerca]'), () => recalcular());
 
   // --- sugerencias -------------------------------------------------------------------------
   entrada.addEventListener('input', () => {
@@ -189,12 +193,20 @@ function iniciar(app) {
       const r = await fetch('/optimizar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productos: canasta.map(p => ({ codigo: p.codigo, cantidad: p.cantidad })), k }),
+        body: JSON.stringify({ productos: canasta.map(p => ({ codigo: p.codigo, cantidad: p.cantidad })), k, ...cerca.pedido() }),
       });
       const datos = await r.json();
       if (yo !== pedidoOpt) return;
-      if (!r.ok) throw new Error(typeof datos.detail === 'string' ? datos.detail : 'No se pudo calcular.');
+      if (!r.ok) {
+        // sin sucursales a 20 km: el mensaje depende de cómo se cargó la ubicación (lo arma el mapa)
+        const delMapa = cerca.error(datos.detail);
+        if (delMapa) return resultado.replaceChildren(parrafo(delMapa, 'res__aviso'));
+        // un 400 explica qué cambiar (por ejemplo, usar más sucursales cercanas): no es "probá de nuevo"
+        if (r.status === 400 && typeof datos.detail === 'string') return resultado.replaceChildren(parrafo(datos.detail, 'res__aviso'));
+        throw new Error(typeof datos.detail === 'string' ? datos.detail : 'No se pudo calcular.');
+      }
       dibujarResultado(datos);
+      cerca.mostrar(datos);
     } catch (e) {
       if (yo !== pedidoOpt) return;
       const est = resultado.querySelector('[data-estado]');
@@ -235,6 +247,11 @@ function iniciar(app) {
     if (n > 1 || d.ahorro.vs_unica > 0) ahorro.append(linea(d.ahorro.vs_unica, 'menos que la mejor sucursal única'));
     ahorro.append(linea(d.ahorro.vs_promedio, 'menos que el promedio de las sucursales'));
     const partes = [total, sucursales, tabla, ahorro];
+    if (d.cercanas.length) {
+      const n = d.cercanas.length;
+      const lejos = km(d.cercanas[n - 1].distancia_km);
+      partes.splice(2, 0, parrafo(n === 1 ? `En tu sucursal más cercana, a ${lejos}.` : `En tus ${n} sucursales más cercanas, hasta ${lejos}.`, 'res__aviso'));
+    }
     if (m.faltantes) partes.push(parrafo(`${m.faltantes} ${m.faltantes === 1 ? 'producto no está' : 'productos no están'} en estas sucursales: se suma su precio más caro en la zona.`, 'res__aviso'));
     if (d.no_encontrados.length) partes.push(parrafo(`No encontrados: ${d.no_encontrados.join(', ')}.`, 'res__aviso'));
     const estado = parrafo('', 'res__estado');
@@ -250,6 +267,11 @@ function iniciar(app) {
     p.textContent = texto;
     return p;
   }
+}
+
+// Distancia con un decimal, como la CLI: 5.73 -> "5,7 km".
+function km(x) {
+  return `${Number(x).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
 }
 
 // Importe en formato argentino, como la CLI: 1234.5 -> "$1.234,50".

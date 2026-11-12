@@ -1,11 +1,11 @@
-"""Consultas de lectura sobre la base, para explorar los datos desde la CLI."""
+"""Consultas de lectura sobre la base, para explorar los datos desde la CLI y la web."""
 import hashlib
 import sqlite3
 import unicodedata
 from dataclasses import dataclass
 
 from canasta.formato import presentacion
-from canasta.models import ProductoMatching
+from canasta.models import Comercio, ProductoMatching
 
 
 @dataclass(slots=True)
@@ -79,6 +79,15 @@ def _detalle(con: sqlite3.Connection, producto_id: int) -> list[PrecioEnCadena]:
             WHERE p.producto_id = ?)
         WHERE n = 1 ORDER BY precio""", (producto_id,)).fetchall()
     return [PrecioEnCadena(*f) for f in filas]
+
+
+def sucursales_con_precios(con: sqlite3.Connection) -> list[Comercio]:
+    """Las sucursales que tienen algún precio cargado, ordenadas por id (el mapa de la web y la
+    búsqueda de las más cercanas). Las que no informan precios no sirven para comparar."""
+    filas = con.execute("""
+        SELECT id, cadena, nombre, direccion, localidad, provincia, lat, lon FROM comercio
+        WHERE id IN (SELECT DISTINCT comercio_id FROM precio) ORDER BY id""").fetchall()
+    return [Comercio(*f) for f in filas]
 
 
 def huella(con: sqlite3.Connection) -> str:

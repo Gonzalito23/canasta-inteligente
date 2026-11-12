@@ -6,7 +6,9 @@
     GET  /resumen      qué hay cargado en la base
     GET  /buscar       productos y precios por cadena
     GET  /sugerencias  productos para lo que se lleva escrito (se afinan con cada letra)
-    POST /optimizar    la mejor forma de comprar una lista o unos productos elegidos (JSON)
+    GET  /sucursales   las sucursales con precios y coordenadas, para el mapa
+    POST /optimizar    la mejor forma de comprar una lista o unos productos elegidos (JSON); con
+                       `cerca` y `cercanas`, solo en las sucursales más cercanas a esa ubicación
 
 Como la CLI, solo valida la entrada, llama a las mismas funciones de servicio (`consultas`,
 `optimizar_lista`, `optimizar_productos`) y da formato a la salida (RNF-1.6). Todo texto que viene
@@ -23,22 +25,31 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
 from canasta import consultas
-from canasta.config import ATRIBUCION, AVISO_PRECIOS, COSTO_FIJO, DB_PATH, K_COMERCIOS, K_MAXIMO, M_CANDIDATAS
+from canasta.config import (
+    ATRIBUCION, AVISO_PRECIOS, CENTRO, COSTO_FIJO, DB_PATH, DISTANCIA_MAXIMA_KM, K_COMERCIOS, K_MAXIMO, M_CANDIDATAS,
+)
 from canasta.db.conexion import conectar
 from canasta.formato import direccion, nombre_cadena, nombre_sucursal, pesos, presentacion
-from canasta.models import OpcionCompra, ResultadoOptimizacion
+from canasta.models import Cercania, OpcionCompra, ResultadoOptimizacion, SinSucursalesCerca
 from canasta.optimizador.cargador import SUGERENCIAS, IndiceProductos
 from canasta.optimizador.servicio import optimizar_lista, optimizar_productos
 
 ESTATICOS = Path(__file__).with_name("static")
 _LARGO_MAXIMO_LISTA = 10_000   # caracteres: unos 300 renglones
 _PRODUCTOS_MAXIMOS = 100
+_SUCURSALES_MAXIMAS = 1_000   # tope de `cercanas`: si pide más de las que hay, se usan todas
 
 
 class ProductoPedido(BaseModel):
     """Un producto elegido de las sugerencias, con cuántas unidades se llevan."""
     codigo: str = Field(min_length=1, max_length=40)
     cantidad: int = Field(1, ge=1, le=99)
+
+
+class Punto(BaseModel):
+    """Dónde está quien compra (del GPS del navegador o marcado en el mapa)."""
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
 
 
 class PedidoOptimizacion(BaseModel):
@@ -52,12 +63,21 @@ class PedidoOptimizacion(BaseModel):
     m: int = Field(M_CANDIDATAS, ge=1, description="Sucursales candidatas (las más baratas del modo A)")
     costo_fijo: float = Field(COSTO_FIJO, ge=0, description="$ por cada sucursal adicional")
     penalizacion: float | None = Field(None, ge=0, description="$ por unidad faltante (por defecto, el precio más caro)")
+    cerca: Punto | None = Field(None, description="Tu ubicación: con `cercanas`, solo se compara en las sucursales más cercanas")
+    cercanas: int | None = Field(None, ge=1, le=_SUCURSALES_MAXIMAS,
+                                 description=f"Cuántas sucursales cercanas usar (a {DISTANCIA_MAXIMA_KM:g} km o menos)")
 
     @model_validator(mode="after")
     def _uno_de_los_dos(self) -> "PedidoOptimizacion":
         if (self.lista is None) == (self.productos is None):
             raise ValueError("Mandá la lista en texto (lista) o los productos elegidos (productos), uno de los dos.")
+        if (self.cerca is None) != (self.cercanas is None):
+            raise ValueError("cerca y cercanas van juntas: mandá tu ubicación y cuántas sucursales cercanas usar.")
         return self
+
+    def cercania(self) -> Cercania | None:
+        """La ubicación y la cantidad como las recibe el servicio."""
+        return None if self.cerca is None else Cercania(self.cerca.lat, self.cerca.lon, self.cercanas)
 
 
 class _Indices:
@@ -104,6 +124,8 @@ def resultado_json(r: ResultadoOptimizacion) -> dict:
         "ahorro": {"vs_unica": round(r.ahorro_vs_unica, 2), "vs_promedio": round(r.ahorro_vs_promedio, 2),
                    "vs_mas_cara": round(r.ahorro_vs_mas_cara, 2)},
         "no_encontrados": [i.texto for i in r.no_encontrados],
+        "cercanas": [{"id": c.comercio.id, "nombre": nombre_sucursal(c.comercio), "direccion": direccion(c.comercio),
+                      "distancia_km": round(c.distancia_km, 2)} for c in r.cercanas],
         "fuente": ATRIBUCION,
         "aviso": AVISO_PRECIOS,
     }
@@ -162,15 +184,31 @@ def crear_app(db_path: Path = DB_PATH) -> FastAPI:
                  "presentacion": presentacion(s.cantidad, s.unidad), "cadenas": s.cadenas, "desde": s.desde}
                 for s in encontradas]
 
+    @app.get("/sucursales")
+    def sucursales() -> dict:
+        """Las sucursales con precios y coordenadas, para el mapa, y el centro de la zona."""
+        con = abrir()
+        try:
+            todas = consultas.sucursales_con_precios(con)
+        finally:
+            con.close()
+        return {"centro": list(CENTRO),
+                "sucursales": [{"id": s.id, "nombre": nombre_sucursal(s), "direccion": direccion(s), "lat": s.lat,
+                                "lon": s.lon} for s in todas if s.lat is not None and s.lon is not None]}
+
     @app.post("/optimizar")
     def optimizar(pedido: PedidoOptimizacion) -> dict:
         con = abrir()
-        opciones = {"k": pedido.k, "m": pedido.m, "costo_fijo": pedido.costo_fijo, "penalizacion": pedido.penalizacion}
+        opciones = {"k": pedido.k, "m": pedido.m, "costo_fijo": pedido.costo_fijo, "penalizacion": pedido.penalizacion,
+                    "cercania": pedido.cercania()}
         try:
             if pedido.productos is not None:
                 r = optimizar_productos(con, [(p.codigo, p.cantidad) for p in pedido.productos], **opciones)
             else:
                 r = optimizar_lista(con, pedido.lista, indice=indices.de(db_path, con), **opciones)
+        except SinSucursalesCerca as e:
+            # con un código, para que la página sepa que tiene que pedir la ubicación a mano
+            raise HTTPException(400, {"codigo": "sin_sucursales_cerca", "mensaje": str(e)}) from None
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         finally:

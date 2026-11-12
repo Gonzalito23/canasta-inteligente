@@ -44,3 +44,9 @@ def test_resumen(con):
     r = consultas.resumen(con)
     assert r["fechas"] == ["2026-10-28"]
     assert (r["sucursales"], r["productos"], r["precios"]) == (2, 3, 4)
+
+
+def test_sucursales_con_precios(con):
+    """Las dos sucursales del ZIP tienen precios (sin zona entra también Miramar), con sus coordenadas."""
+    s = consultas.sucursales_con_precios(con)
+    assert [(c.id, c.lat, c.lon) for c in s] == [("9-1-1", -38.0016, -57.5502), ("9-1-2", -38.2422, -57.7948)]

@@ -159,6 +159,26 @@ class Sugerencia:
     desde: float               # el precio efectivo más barato entre las sucursales
 
 
+@dataclass(slots=True, frozen=True)
+class Cercania:
+    """Dónde está quien compra y con cuántas de sus sucursales más cercanas quiere comparar."""
+    lat: float
+    lon: float
+    cantidad: int
+
+
+@dataclass(slots=True, frozen=True)
+class SucursalCercana:
+    """Una sucursal y a cuántos km queda de quien compra."""
+    comercio: Comercio
+    distancia_km: float
+
+
+class SinSucursalesCerca(ValueError):
+    """No hay ninguna sucursal a la distancia máxima de la ubicación pedida. La web la distingue de
+    otros errores para pedir que se marque la ubicación a mano."""
+
+
 @dataclass(slots=True)
 class Canasta:
     """Entrada del optimizador: liviana y sin conexión a la base, para poder mandarla a procesos.
@@ -168,6 +188,10 @@ class Canasta:
     sucursales: list[Comercio]
     precios: list[list[float | None]]
     no_encontrados: list[ItemLista]
+    # El precio más caro de cada ítem en toda la zona, para la penalización (RF-8.3). Hace falta
+    # cuando solo se compara en algunas sucursales: un ítem puede no estar en ninguna. Vacía = se
+    # toma de `precios`.
+    maximos: list[float] = field(default_factory=list)
 
 
 @dataclass(slots=True, frozen=True)
@@ -205,6 +229,7 @@ class ResultadoOptimizacion:
     ranking: list[OpcionCompra]          # modo A: todas las sucursales, de la más barata a la más cara
     no_encontrados: list[ItemLista]
     sucursales: list[Comercio]           # las de la canasta, para mostrar nombres y direcciones
+    cercanas: list["SucursalCercana"] = field(default_factory=list)   # vacía = se comparó en todas
 
     @property
     def promedio(self) -> float:

@@ -42,12 +42,15 @@ resumen = "Define las «fichas» que viajan entre las etapas. Todas las etapas h
 "ItemLista" = "Un renglón de la lista de compras: qué se pide (el texto tal como lo escribió la persona) y cuántas unidades. «2 x leche entera 1 l» es «leche entera 1 l», 2 unidades."
 "ItemResuelto" = "Un ítem de la lista junto con el producto de la base que se eligió para él: código, descripción y tamaño."
 "Sugerencia" = "Un producto que la página ofrece mientras escribís: su descripción, su tamaño, en cuántas cadenas se vende y su precio más bajo."
-"Canasta" = "Todo lo que necesita el optimizador, ya leído de la base: los ítems, las sucursales y una tabla con el precio de cada ítem en cada sucursal (vacío si no lo vende). No tiene conexión a la base, así que se puede mandar a otros {procesos|proceso}."
+"Cercania" = "Dónde está quien compra (latitud y longitud) y con cuántas de sus sucursales más cercanas quiere comparar."
+"SucursalCercana" = "Una sucursal y a cuántos kilómetros queda de quien compra."
+"SinSucursalesCerca" = "El error que se avisa cuando no hay ninguna sucursal a 20 km de la ubicación pedida. La página lo distingue de los demás para pedir que se marque la ubicación a mano en el mapa."
+"Canasta" = "Todo lo que necesita el optimizador, ya leído de la base: los ítems, las sucursales y una tabla con el precio de cada ítem en cada sucursal (vacío si no lo vende). También guarda el precio más caro de cada ítem en toda la zona, para la {penalización} cuando solo se compara en las sucursales cercanas. No tiene conexión a la base, así que se puede mandar a otros {procesos|proceso}."
 "CompraItem" = "Dónde conviene comprar un ítem dentro de una opción: la sucursal, el precio y el subtotal (precio por cantidad). Si ninguna sucursal de la opción lo vende, no tiene sucursal y el subtotal es la {penalización}."
 "CompraItem.precio_por_unidad" = "Cuánto sale el kilo, el litro o la unidad de ese producto en esa sucursal."
 "OpcionCompra" = "Una forma de comprar la lista: en qué sucursales, el total (con penalizaciones y costo de traslado) y el detalle ítem por ítem."
 "OpcionCompra.faltantes" = "Cuántos ítems no se consiguen en ninguna de las sucursales de la opción."
-"ResultadoOptimizacion" = "La respuesta del optimizador: la mejor opción, la mejor sucursal única, todas las sucursales ordenadas de la más barata a la más cara y los ítems que no se encontraron."
+"ResultadoOptimizacion" = "La respuesta del optimizador: la mejor opción, la mejor sucursal única, todas las sucursales ordenadas de la más barata a la más cara, los ítems que no se encontraron y, si se pidió, en qué sucursales cercanas se comparó."
 "ResultadoOptimizacion.promedio" = "Lo que cuesta en promedio comprar toda la lista en una sola sucursal."
 "ResultadoOptimizacion.mas_cara" = "Lo que cuesta la lista en la sucursal más cara."
 "ResultadoOptimizacion.ahorro_vs_unica" = "Cuánto se ahorra con la mejor opción frente a comprar todo en la mejor sucursal única."
@@ -57,10 +60,12 @@ resumen = "Define las «fichas» que viajan entre las etapas. Todas las etapas h
 
 [modulos."canasta/zona.py"]
 titulo = "Zona geográfica"
-resumen = "Decide qué sucursales entran en la zona de estudio (Mar del Plata y Batán, por defecto)."
+resumen = "Decide qué sucursales entran en la zona de estudio (Mar del Plata y Batán, por defecto) y cuáles son las más cercanas a quien compra."
 
 [modulos."canasta/zona.py".funciones]
 "distancia_km" = "Calcula la distancia en kilómetros entre dos puntos del mapa teniendo en cuenta que la Tierra es redonda (fórmula de {haversine})."
+"_con_coordenadas" = "Responde si una sucursal tiene coordenadas de verdad: algunas cadenas informan (0, 0) cuando no las tienen."
+"mas_cercanas" = "Las N sucursales más cercanas a un punto, de la más cercana a la más lejana (si dos están a la misma distancia, por código). Solo cuentan las que quedan a 20 km o menos y las que tienen coordenadas."
 "_sin_tildes" = "Pasa un texto a minúsculas y le saca las tildes, para que «Batán» y «batan» se consideren iguales."
 "Zona" = "Describe la zona: un centro (latitud y longitud), un radio en kilómetros y una lista de localidades de respaldo."
 "Zona.contiene" = "Responde si una sucursal está dentro de la zona. Si tiene coordenadas, mide la distancia al centro; si no las tiene, se fija si su localidad es una de las aceptadas."
@@ -173,7 +178,7 @@ resumen = "Organiza la ingesta como una línea de montaje: un productor consigue
 
 [modulos."canasta/consultas.py"]
 titulo = "Consultas"
-resumen = "Funciones que solo leen la base para mostrar información: buscar productos, resumir lo cargado y calcular la {huella}."
+resumen = "Funciones que solo leen la base para mostrar información: buscar productos, listar las sucursales, resumir lo cargado y calcular la {huella}."
 
 [modulos."canasta/consultas.py".funciones]
 "PrecioEnCadena" = "El precio más barato de un producto en una cadena, con la sucursal donde está."
@@ -183,6 +188,7 @@ resumen = "Funciones que solo leen la base para mostrar información: buscar pro
 "_sin_tildes" = "Le saca las tildes a un texto, para que buscar «azucar» encuentre «AZÚCAR»."
 "buscar" = "Busca productos cuya descripción o marca tenga todas las palabras pedidas. Muestra primero los que venden más cadenas (los más fáciles de comparar). Se puede filtrar por cadena."
 "_detalle" = "Para un producto, la sucursal más barata de cada cadena."
+"sucursales_con_precios" = "Las sucursales que tienen algún precio cargado, ordenadas por código. Son las que dibuja el mapa de la página y entre las que se buscan las más cercanas."
 "productos_para_matching" = "Devuelve todos los productos, ordenados por código, con las cadenas que venden cada uno. Es lo que lee el {matching}."
 "huella" = "Calcula una «huella digital» ({hash} {SHA-256}) de todo el contenido de la base, incluidos los grupos del {matching}. Si dos ingestas dejan la misma huella, sus bases son idénticas: así se comprueba que el modo concurrente da lo mismo que el secuencial ({determinista})."
 "resumen" = "Cuenta lo que hay cargado: fechas, sucursales, productos y precios, en total y por cadena, y cuántos productos quedaron vinculados por {similitud} y en cuántos grupos."
@@ -193,6 +199,7 @@ resumen = "Cómo se muestran importes y sucursales. Lo usan la línea de comando
 
 [modulos."canasta/formato.py".funciones]
 "pesos" = "Escribe un importe en formato argentino: «$1.234,56»."
+"kilometros" = "Escribe una distancia con un decimal y coma: «5,7 km»."
 "nombre_cadena" = "El nombre de la cadena para mostrar. SEPA informa algunas banderas sin la empresa («Market», «Express»), y se muestran con el nombre que conoce la gente («Carrefour Market», «Carrefour Express»)."
 "nombre_sucursal" = "Arma el nombre de una sucursal para mostrar, sin repetir la cadena si ya está en el nombre: «Hipermercado Carrefour Mar del Plata»."
 "presentacion" = "Muestra el tamaño de forma amigable: «500 g» en vez de «0,5 kg», «750 ml» en vez de «0,75 l»."
@@ -206,8 +213,9 @@ resumen = "Lo que se ejecuta al escribir «python -m canasta ...» ({CLI}). Solo
 "_zip_mas_reciente" = "Busca en data/raw el ZIP de SEPA más nuevo, para no tener que escribir su nombre."
 "main" = "Define los comandos (initdb, ingesta, resumen, buscar, optimizar) y sus opciones, lee lo que escribió el usuario y ejecuta lo que corresponde. Con --log se elige el {nivel de registro}: con INFO se ve cuándo empieza y termina cada etapa y sus contadores."
 "_ingesta" = "Prepara y lanza una ingesta: valida las opciones (por ejemplo, que el {umbral} de --umbral esté entre 0 y 100); arma la fuente, la zona y la configuración de descargas; elige el modo secuencial o el concurrente, y muestra el reporte, las descargas fallidas y si el conteo dio bien."
-"_optimizar" = "Prepara y lanza el comando optimizar: valida las opciones (k entre 1 y 3, que exista la lista y la base), llama al optimizador y muestra el resultado."
-"_imprimir_optimizacion" = "Muestra el resultado del optimizador: la mejor opción con sus sucursales, el detalle por ítem (sucursal, precio, precio por kilo o litro y subtotal), los ítems no encontrados, el ahorro frente a la mejor sucursal única, al promedio y a la más cara, y la fuente de los datos con el aviso de que los precios son los informados por las cadenas (RF-9.3)."
+"_optimizar" = "Prepara y lanza el comando optimizar: valida las opciones (k entre 1 y 3, que exista la lista y la base, la ubicación de --cerca), llama al optimizador y muestra el resultado. Si no hay sucursales a 20 km de --cerca, pide revisar la ubicación."
+"_leer_cerca" = "Lee --cerca LAT LON y --cercanas N: tienen que venir las dos o ninguna, con una latitud y una longitud válidas y al menos una sucursal. Si algo falta o está mal, explica qué escribir."
+"_imprimir_optimizacion" = "Muestra el resultado del optimizador: si se pidieron las sucursales cercanas, en cuántas se comparó y a qué distancia está la más lejana; la mejor opción con sus sucursales, el detalle por ítem (sucursal, precio, precio por kilo o litro y subtotal), los ítems no encontrados, el ahorro frente a la mejor sucursal única, al promedio y a la más cara, y la fuente de los datos con el aviso de que los precios son los informados por las cadenas (RF-9.3)."
 "_miles" = "Escribe un número con punto de miles: 200957 se muestra como «200.957»."
 "_imprimir_reporte" = "Muestra la tabla de la ingesta: por cada etapa, cuánto entró, salió y se descartó (y por qué), y el tiempo total."
 "_imprimir_resumen" = "Muestra como tabla el resultado del comando resumen, con la cantidad de productos vinculados por {similitud}."
@@ -411,24 +419,27 @@ resumen = "Convierte la lista que escribe la persona en una Canasta: elige un pr
 "IndiceProductos.elegir" = "Elige el producto de un renglón de la lista: prefiere el que empieza con las palabras del ítem, después el que las tiene escritas igual (no en plural), después el que venden más cadenas y el que está en más sucursales."
 "IndiceProductos.sugerir" = "Sugiere productos para lo que se lleva escrito, como en un buscador: la última palabra cuenta aunque esté a medias, así que cuantas más letras, menos y más precisas son las sugerencias. Muestra uno por grupo del {matching}, primero los que empiezan con lo escrito y los que venden más cadenas."
 "resolver" = "Busca un producto para cada ítem de la lista. Devuelve los encontrados y, aparte, los que no se encontraron (RF-8.2)."
-"cargar_productos" = "Arma la Canasta con productos ya elegidos por código (los de las sugerencias de la página), cada uno con su cantidad. Un código que no está en la base va a los no encontrados."
-"armar_canasta" = "Busca el precio de cada ítem en cada sucursal y arma la tabla de la Canasta. Si el producto está en un grupo del {matching}, toma el más barato del grupo; si hay precios de varias fechas, el más reciente."
-"cargar_canasta" = "Arma la Canasta de una lista escrita: resuelve cada renglón a un producto y después arma la tabla de precios (armar_canasta)."
+"cargar_productos" = "Arma la Canasta con productos ya elegidos por código (los de las sugerencias de la página), cada uno con su cantidad. Un código que no está en la base va a los no encontrados. Se le puede decir en qué sucursales comparar (las más cercanas)."
+"armar_canasta" = "Busca el precio de cada ítem en cada sucursal y arma la tabla de la Canasta. Si el producto está en un grupo del {matching}, toma el más barato del grupo; si hay precios de varias fechas, el más reciente. Si se le pasan sucursales permitidas (las más cercanas), deja solo esas, pero guarda el precio más caro de cada ítem en toda la zona para la {penalización}."
+"cargar_canasta" = "Arma la Canasta de una lista escrita: resuelve cada renglón a un producto y después arma la tabla de precios (armar_canasta), solo con las sucursales permitidas si se las pasan."
 
 [modulos."canasta/optimizador/servicio.py"]
 titulo = "Optimizador: punto de entrada"
-resumen = "La única función que usan la línea de comandos y la página web para optimizar una lista. Así las dos dan siempre el mismo resultado (RNF-1.6)."
+resumen = "La única función que usan la línea de comandos y la página web para optimizar una lista. Así las dos dan siempre el mismo resultado (RNF-1.6). Con una ubicación, compara solo en las sucursales más cercanas: el optimizador es el mismo, recibe menos candidatas."
 
 [modulos."canasta/optimizador/servicio.py".funciones]
 "optimizar_productos" = "Lo mismo que optimizar_lista, pero con los productos ya elegidos en la página (por código y cantidad) en lugar del texto de la lista."
-"optimizar_lista" = "Recibe el texto de la lista, la resuelve contra la base y devuelve la mejor forma de comprarla con el ahorro."
+"optimizar_lista" = "Recibe el texto de la lista, la resuelve contra la base y devuelve la mejor forma de comprarla con el ahorro. Si recibe una Cercania, compara solo en las N sucursales más cercanas a quien compra."
+"_cercanas" = "Busca las sucursales más cercanas a quien compra entre las que tienen precios. Si no hay ninguna a 20 km, avisa con SinSucursalesCerca (suele pasar si el navegador ubica mal)."
+"_ids" = "Los códigos de las sucursales cercanas, para filtrar la Canasta (o nada, si se compara en todas)."
+"_optimizar" = "Llama al optimizador y anota en el resultado en qué sucursales cercanas se comparó. Si ninguna de ellas vende algún producto de la lista, lo dice y sugiere usar más sucursales."
 
 [modulos."canasta/optimizador/optimizador.py"]
 titulo = "Optimizador"
 resumen = "Calcula en qué sucursal, o combinación de hasta k sucursales, conviene comprar la lista. Modo A: el total en cada sucursal. Modo B: todas las {combinaciones|combinación} de las mejores sucursales, comprando cada ítem donde es más barato. Es cálculo puro, sin base de datos."
 
 [modulos."canasta/optimizador/optimizador.py".funciones]
-"penalizaciones" = "Calcula cuánto se suma por cada unidad que falta de cada ítem ({penalización}): un monto fijo o, por defecto, el precio más caro de ese producto en la zona."
+"penalizaciones" = "Calcula cuánto se suma por cada unidad que falta de cada ítem ({penalización}): un monto fijo o, por defecto, el precio más caro de ese producto en la zona, aunque solo se compare en las sucursales cercanas."
 "evaluar_combinaciones" = "La unidad de trabajo del optimizador: recorre un grupo de {combinaciones|combinación} de sucursales, calcula el total de cada una (cada ítem en la más barata, la penalización si falta y el costo de traslado) y devuelve la mejor. Es la que el modo paralelo reparte en {chunks|chunk} entre procesos."
 "_costos" = "Multiplica precios y penalizaciones por la cantidad pedida de cada ítem, y los guarda en tuplas para poder mandarlos a otros procesos."
 "combinaciones" = "Genera todas las {combinaciones|combinación} de 1 a k sucursales entre las candidatas."
@@ -439,23 +450,26 @@ resumen = "Calcula en qué sucursal, o combinación de hasta k sucursales, convi
 
 [modulos."canasta/web/app.py"]
 titulo = "Página web y API"
-resumen = "Ofrece desde el navegador lo mismo que la línea de comandos: la página principal (canasta/web/static) con un buscador que sugiere productos mientras escribís, la canasta y el resultado; una versión sin JavaScript en /formulario; y una {API} (/resumen, /buscar, /sugerencias y /optimizar) que responde en {JSON}. Llama a las mismas funciones que la línea de comandos, así las dos dan el mismo resultado (RNF-1.6), y muestra siempre la fuente de los datos (RF-9.3)."
+resumen = "Ofrece desde el navegador lo mismo que la línea de comandos: la página principal (canasta/web/static) con un buscador que sugiere productos mientras escribís, la canasta y el resultado; una versión sin JavaScript en /formulario; el mapa para comparar solo en las sucursales cercanas; y una {API} (/resumen, /buscar, /sugerencias, /sucursales y /optimizar) que responde en {JSON}. Llama a las mismas funciones que la línea de comandos, así las dos dan el mismo resultado (RNF-1.6), y muestra siempre la fuente de los datos (RF-9.3)."
 
 [modulos."canasta/web/app.py".funciones]
 "ProductoPedido" = "Un producto elegido de las sugerencias, con cuántas unidades se llevan (de 1 a 99)."
-"PedidoOptimizacion" = "Lo que se manda a /optimizar: la lista en texto o los productos elegidos (uno de los dos), y las opciones (k, m, costo por sucursal adicional y penalización), con los mismos límites que valida la línea de comandos. Si algo está fuera de rango, la API responde con un error que dice qué está mal."
-"PedidoOptimizacion._uno_de_los_dos" = "Controla que el pedido traiga la lista en texto o los productos elegidos, uno de los dos y no ambos."
+"Punto" = "Dónde está quien compra: latitud (de -90 a 90) y longitud (de -180 a 180), del {GPS} del navegador o marcado en el mapa."
+"PedidoOptimizacion" = "Lo que se manda a /optimizar: la lista en texto o los productos elegidos (uno de los dos), y las opciones (k, m, costo por sucursal adicional, penalización y, si se quiere, la ubicación con cuántas sucursales cercanas usar), con los mismos límites que valida la línea de comandos. Si algo está fuera de rango, la API responde con un error que dice qué está mal."
+"PedidoOptimizacion._uno_de_los_dos" = "Controla que el pedido traiga la lista en texto o los productos elegidos, uno de los dos y no ambos, y que la ubicación y la cantidad de sucursales cercanas vengan juntas."
+"PedidoOptimizacion.cercania" = "Arma la Cercania que recibe el optimizador con la ubicación y la cantidad del pedido (o nada, si no vinieron)."
 "_Indices" = "Guarda el índice de productos de la página para no armarlo en cada pedido, y lo vuelve a armar si la base cambió (por una ingesta nueva)."
 "_Indices.__init__" = "Prepara el lugar del índice y un {cerrojo}, porque el servidor atiende varios pedidos a la vez en distintos {hilos|hilo}."
 "_Indices.de" = "Devuelve el índice de la base; si el archivo de la base cambió desde la última vez, lo arma de nuevo."
 "_opcion_json" = "Convierte una opción de compra (sucursales, total, faltantes y detalle por ítem) a {JSON}."
-"resultado_json" = "Convierte el resultado del optimizador a {JSON}: la mejor opción, la mejor sucursal única, el promedio, la más cara, los ahorros, los ítems no encontrados y la fuente con el aviso."
+"resultado_json" = "Convierte el resultado del optimizador a {JSON}: la mejor opción, la mejor sucursal única, el promedio, la más cara, los ahorros, los ítems no encontrados, las sucursales cercanas con su distancia y la fuente con el aviso."
 "crear_app" = "Arma la aplicación web sobre una base de datos (los tests le pasan una base propia) con sus páginas y direcciones ({endpoints|endpoint})."
 "crear_app.abrir" = "Abre la base para atender un pedido. Si no existe, responde un error que explica qué comando correr."
 "crear_app.resumen" = "GET /resumen: qué hay cargado en la base, igual que el comando resumen."
 "crear_app.buscar" = "GET /buscar: busca productos y compara precios entre cadenas, igual que el comando buscar."
 "crear_app.sugerencias" = "GET /sugerencias: los productos para lo que se lleva escrito en el buscador de la página."
-"crear_app.optimizar" = "POST /optimizar: recibe la lista en texto (como el comando optimizar) o los productos elegidos en la página, y responde la mejor forma de comprarla."
+"crear_app.sucursales" = "GET /sucursales: las sucursales con precios y coordenadas, con su nombre y dirección, para dibujarlas en el mapa de la página."
+"crear_app.optimizar" = "POST /optimizar: recibe la lista en texto (como el comando optimizar) o los productos elegidos en la página, y responde la mejor forma de comprarla. Con una ubicación, solo en las sucursales más cercanas; si no hay ninguna a 20 km, responde un error con un código propio para que la página pida marcar la ubicación a mano."
 "crear_app.formulario" = "GET /formulario: la misma consulta sin JavaScript, con el texto de la lista y el resultado armados en el servidor. Si no se encontró ningún ítem, muestra el mensaje de error."
 "_html_pagina" = "Arma el {HTML} de la página: el formulario con la lista, cuántas sucursales combinar y el costo por sucursal adicional, y al pie la fuente de los datos. Todo lo que escribió la persona se {escapa|escapar} antes de mostrarlo."
 "_html_resultado" = "Arma el {HTML} del resultado: la mejor opción con sus sucursales, la tabla por ítem, los no encontrados y el ahorro frente a la mejor sucursal única, al promedio y a la más cara."
@@ -470,6 +484,7 @@ resumen = "Lo que se ejecuta al escribir «python -m canasta.web»: levanta la p
 [glosario]
 "cerrojo" = "Candado (lock) que deja entrar a un solo {hilo} por vez a una parte del programa, para que dos no cambien lo mismo al mismo tiempo."
 "API" = "Forma de usar el programa desde otro programa: se le mandan pedidos por internet y responde datos (en este proyecto, en {JSON}) en lugar de una página."
+"GPS" = "El sistema que usa el teléfono o la computadora para saber dónde está. La página se lo pide al navegador, que antes le pregunta a la persona si lo permite; en una computadora suele ubicar por internet y puede equivocarse por kilómetros."
 "HTML" = "El lenguaje en el que se escriben las páginas web."
 "escapar" = "Reemplazar los caracteres especiales de un texto (como < y >) para que el navegador los muestre tal cual y no los interprete como parte de la página. Evita que alguien meta código en la página escribiéndolo en la lista."
 "precisión" = "De los pares que el {matching} unió, qué parte eran de verdad el mismo producto. Si es baja, se mezclan precios de productos distintos."

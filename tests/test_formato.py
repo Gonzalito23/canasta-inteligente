@@ -1,7 +1,7 @@
 """Formato de salida compartido por la CLI y la web (RNF-1.6, RNF-8.1)."""
 import pytest
 
-from canasta.formato import nombre_cadena, nombre_sucursal, pesos
+from canasta.formato import kilometros, nombre_cadena, nombre_sucursal, pesos
 from canasta.models import Comercio
 
 
@@ -24,3 +24,7 @@ def test_nombre_sucursal(cadena, nombre, esperado):
 ])
 def test_nombre_cadena(cadena, esperado):
     assert nombre_cadena(cadena) == esperado
+
+
+def test_kilometros():
+    assert kilometros(5.94) == "5,9 km" and kilometros(0.21) == "0,2 km" and kilometros(12) == "12,0 km"

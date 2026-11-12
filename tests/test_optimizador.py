@@ -8,7 +8,7 @@ import time
 import pytest
 
 from canasta.db.conexion import init_db
-from canasta.models import Canasta, Comercio, ItemLista, ItemResuelto
+from canasta.models import Canasta, Cercania, Comercio, ItemLista, ItemResuelto, SinSucursalesCerca
 from canasta.optimizador.cargador import cargar_canasta, leer_lista, resolver
 from canasta.optimizador.optimizador import evaluar_combinaciones, optimizar
 
@@ -254,10 +254,23 @@ def test_cli_optimizar_k_1_muestra_faltantes(base, tmp_path, capsys):
 @pytest.mark.parametrize("opciones, mensaje", [
     (("--k", "4"), "--k va de 1 a 3"),
     (("--m", "0"), "--m tiene que ser al menos 1"),
+    (("--cerca", "-38.0", "-57.55"), "--cerca y --cercanas van juntas"),
+    (("--cercanas", "2"), "--cerca y --cercanas van juntas"),
+    (("--cerca", "200", "-57.55", "--cercanas", "2"), "--cerca va como LAT LON"),
+    (("--cerca", "-38.0", "-57.55", "--cercanas", "0"), "--cercanas tiene que ser al menos 1"),
+    (("--cerca", "-34.61", "-58.43", "--cercanas", "5"), "No hay sucursales a menos de 20 km"),
 ])
 def test_cli_optimizar_valida_opciones(base, tmp_path, capsys, opciones, mensaje):
     with pytest.raises(SystemExit, match=mensaje):
         _optimizar_cli(base, tmp_path, capsys, *opciones)
+
+
+def test_cli_optimizar_cercanas(base, tmp_path, capsys):
+    """El caso de test_optimizar_solo_en_las_cercanas: Coto queda afuera y gana Carrefour sola."""
+    salida = _optimizar_cli(base, tmp_path, capsys, "--k", "2", "--cerca", "-38.0", "-57.55", "--cercanas", "2")
+    assert "Comparando en tus 2 sucursales más cercanas (la más lejana, a 5,7 km)." in salida
+    assert "Mejor opción: $5.800,00 en 1 sucursal" in salida
+    assert "Coto" not in salida
 
 
 def test_cli_optimizar_lista_inexistente(tmp_path):
@@ -307,3 +320,57 @@ def test_optimizar_por_productos_elegidos(base):
     assert r.mejor.sucursales == ("10-1-1", "12-1-1") and r.mejor.total == pytest.approx(5600)
     assert r.mejor.detalle[0].item.item == ItemLista("LECHE ENTERA SERENISIMA 1 L", 2)
     assert r.no_encontrados == [ItemLista("0000000000000", 1)]
+
+
+# --- Solo las sucursales más cercanas a quien compra (el mapa de la web) ------------------------
+
+DESDE_SAN_LUIS = (-38.0, -57.55)     # Vea a ~0,2 km, Carrefour a ~5,7 km, Coto a ~9,3 km
+
+
+def test_optimizar_solo_en_las_cercanas(base):
+    """Con las 2 más cercanas, Coto queda afuera: el tomate solo está en Vea (2000).
+    Modo A: Carrefour = 2*1300 + 1200 + 2000 (falta tomate) = 5800; Vea = 2*1500 + 1200 (falta) + 2000 = 6200.
+    k = 2: {Carrefour, Vea} = 2600 + 1200 + 2000 = 5800, igual que Carrefour sola: gana la de menos sucursales."""
+    from canasta.optimizador.servicio import optimizar_lista
+    r = optimizar_lista(base, "2 x leche entera 1 l\nazucar\ntomate perita\n", k=2,
+                        cercania=Cercania(*DESDE_SAN_LUIS, 2))
+    assert [s.comercio.id for s in r.cercanas] == ["9-1-1", "10-1-1"]
+    assert r.cercanas[0].distancia_km < r.cercanas[1].distancia_km
+    assert [o.sucursales[0] for o in r.ranking] == ["10-1-1", "9-1-1"]
+    assert r.mejor.sucursales == ("10-1-1",) and r.mejor.total == pytest.approx(5800)
+
+
+def test_sin_cercania_compara_en_todas(base):
+    from canasta.optimizador.servicio import optimizar_lista
+    r = optimizar_lista(base, "2 x leche entera 1 l\n", k=1)
+    assert r.cercanas == [] and len(r.ranking) == 3
+
+
+def test_optimizar_productos_con_cercania(base):
+    from canasta.optimizador.servicio import optimizar_productos
+    r = optimizar_productos(base, [("7790000000011", 1)], cercania=Cercania(*DESDE_SAN_LUIS, 1))
+    assert r.mejor.sucursales == ("9-1-1",) and [s.comercio.id for s in r.cercanas] == ["9-1-1"]
+
+
+def test_cercanas_sin_un_producto_suma_su_precio_mas_caro_en_la_zona(base):
+    """Con solo Vea (la más cercana), el azúcar (solo lo vende Carrefour) falta en todas las
+    candidatas: se suma su precio más caro en la zona (RF-8.3), 1200, en vez de fallar.
+    Vea: 2*1500 + 1200 = 4200."""
+    from canasta.optimizador.servicio import optimizar_lista
+    r = optimizar_lista(base, "2 x leche entera 1 l\nazucar\n", k=1, cercania=Cercania(*DESDE_SAN_LUIS, 1))
+    assert r.mejor.sucursales == ("9-1-1",) and r.mejor.total == pytest.approx(4200)
+    assert r.mejor.faltantes == 1
+
+
+def test_las_cercanas_no_venden_la_lista(base):
+    """La única cercana es Coto, y la leche Casanto solo la vende Vea."""
+    from canasta.optimizador.servicio import optimizar_lista
+    with pytest.raises(ValueError, match="Tu sucursal más cercana no vende estos productos"):
+        optimizar_lista(base, "leche entera casanto\n", cercania=Cercania(-38.0794, -57.5833, 1))
+
+
+def test_sin_sucursales_a_menos_de_20_km(base):
+    """Desde Buenos Aires (donde suele ubicar el navegador de una computadora) no hay ninguna."""
+    from canasta.optimizador.servicio import optimizar_lista
+    with pytest.raises(SinSucursalesCerca, match="No hay sucursales a menos de 20 km"):
+        optimizar_lista(base, "2 x leche entera 1 l\n", cercania=Cercania(-34.61, -58.43, 5))

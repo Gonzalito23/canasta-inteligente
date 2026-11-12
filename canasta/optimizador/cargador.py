@@ -21,6 +21,7 @@ import bisect
 import re
 import sqlite3
 from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from canasta.models import Canasta, Comercio, ItemLista, ItemResuelto, Sugerencia
@@ -189,16 +190,18 @@ def resolver(con: sqlite3.Connection, items: list[ItemLista],
     return resueltos, no_encontrados
 
 
-def cargar_canasta(con: sqlite3.Connection, items: list[ItemLista],
-                   indice: IndiceProductos | None = None) -> Canasta:
-    """Resuelve la lista y arma la matriz de precios."""
+def cargar_canasta(con: sqlite3.Connection, items: list[ItemLista], indice: IndiceProductos | None = None,
+                   permitidas: Collection[str] | None = None) -> Canasta:
+    """Resuelve la lista y arma la matriz de precios (con `permitidas`, solo en esas sucursales)."""
     resueltos, no_encontrados = resolver(con, items, indice)
-    return armar_canasta(con, resueltos, no_encontrados)
+    return armar_canasta(con, resueltos, no_encontrados, permitidas)
 
 
-def cargar_productos(con: sqlite3.Connection, productos: list[tuple[str, int]]) -> Canasta:
+def cargar_productos(con: sqlite3.Connection, productos: list[tuple[str, int]],
+                     permitidas: Collection[str] | None = None) -> Canasta:
     """La canasta de productos ya elegidos por código (la web, con las sugerencias), cada uno con su
-    cantidad. Un código que no está en la base va a los no encontrados."""
+    cantidad. Un código que no está en la base va a los no encontrados. Con `permitidas`, solo
+    entran esas sucursales."""
     resueltos, no_encontrados = [], []
     for codigo, cantidad in productos:
         fila = con.execute("SELECT descripcion, cantidad, unidad FROM producto WHERE codigo = ?", (codigo,)).fetchone()
@@ -206,12 +209,14 @@ def cargar_productos(con: sqlite3.Connection, productos: list[tuple[str, int]]) 
             no_encontrados.append(ItemLista(codigo, cantidad))
         else:
             resueltos.append(ItemResuelto(ItemLista(fila[0], cantidad), codigo, *fila))
-    return armar_canasta(con, resueltos, no_encontrados)
+    return armar_canasta(con, resueltos, no_encontrados, permitidas)
 
 
-def armar_canasta(con: sqlite3.Connection, resueltos: list[ItemResuelto], no_encontrados: list[ItemLista]) -> Canasta:
+def armar_canasta(con: sqlite3.Connection, resueltos: list[ItemResuelto], no_encontrados: list[ItemLista],
+                  permitidas: Collection[str] | None = None) -> Canasta:
     """La matriz de precios: por ítem y sucursal, el precio efectivo más barato del grupo en la fecha
-    más reciente. Solo entran las sucursales que venden algún ítem."""
+    más reciente. Solo entran las sucursales que venden algún ítem y, si se pasan `permitidas` (las
+    más cercanas a quien compra), solo esas."""
     precios: dict[tuple[int, str], float] = {}
     for i, r in enumerate(resueltos):
         # Los productos del grupo (o solo este, si no está en ninguno), por los índices de la base.
@@ -226,9 +231,11 @@ def armar_canasta(con: sqlite3.Connection, resueltos: list[ItemResuelto], no_enc
         for (_, comercio), precio in ultimos.items():
             if (i, comercio) not in precios or precio < precios[i, comercio]:
                 precios[i, comercio] = precio
-    ids = sorted({c for _, c in precios})
+    ids = sorted({c for _, c in precios if permitidas is None or c in permitidas})
     sucursales = [Comercio(*f) for f in con.execute(
         f"SELECT id, cadena, nombre, direccion, localidad, provincia, lat, lon FROM comercio "
         f"WHERE id IN ({','.join('?' * len(ids))}) ORDER BY id", ids)] if ids else []
     matriz = [[precios.get((i, s.id)) for s in sucursales] for i in range(len(resueltos))]
-    return Canasta(resueltos, sucursales, matriz, no_encontrados)
+    # el más caro de cada ítem entre todas las sucursales, también las que quedaron afuera (penalización)
+    maximos = [max(p for (j, _), p in precios.items() if j == i) for i in range(len(resueltos))]
+    return Canasta(resueltos, sucursales, matriz, no_encontrados, maximos)

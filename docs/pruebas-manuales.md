@@ -240,3 +240,20 @@ precios informados por las cadenas. Para probar:
 - `--costo-fijo 5000`: cada sucursal adicional suma $5.000; con un valor alto gana una sola.
 - `--k 4`: responde que k va de 1 a 3.
 - Un ítem ambiguo («tomate perita» sin tamaño) puede elegir el envasado: agregarle el tamaño lo resuelve.
+- `--cerca -38.0016 -57.5502 --cercanas 5`: compara solo en las 5 sucursales más cercanas a San Luis
+  y Alberti; arriba dice en cuántas y a qué distancia está la más lejana.
+- `--cerca -34.61 -58.43 --cercanas 5` (Buenos Aires): responde que no hay sucursales a menos de 20 km.
+
+## 10. El mapa de la página
+
+Con `python -m canasta.web` corriendo, abrir http://127.0.0.1:8000/#lista.
+
+- El mapa muestra las 47 sucursales en gris. Tocar el mapa cerca de tu casa: aparece un punto azul,
+  las 5 sucursales más cercanas se pintan de verde y el resultado dice «En tus 5 sucursales más
+  cercanas, hasta X km». Las de la mejor opción llevan su número, como en la tabla.
+- Cambiar el 5 por otro número o arrastrar el punto: el resultado se vuelve a calcular.
+- «Usar mi ubicación»: el navegador pide permiso. En una computadora suele ubicar por internet; si
+  te deja a más de 20 km de todas las sucursales, la página pide marcar la ubicación tocando el mapa.
+  Si la marcás a mano lejos de la ciudad, dice que no hay sucursales a menos de 20 km.
+- «Comparar en todas las sucursales» vuelve a calcular con las 47.
+- Sin internet no se ven las calles, pero los puntos y el cálculo funcionan igual.

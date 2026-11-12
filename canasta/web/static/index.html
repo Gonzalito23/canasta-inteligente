@@ -50,6 +50,7 @@
 <link rel="modulepreload" href="assets/moments/counter-rolls/moment.js">
 <!-- page CSS: solo lo que va dentro de un visual (la ventana de la herramienta y las piezas de las
      tarjetas) y el --p-h de las tarjetas -->
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -154,6 +155,17 @@
         </div>
       </div>
       <div class="ui app fill" data-app>
+        <div class="app__pane cerca" data-cerca>
+          <div class="cerca__mapa" data-mapa role="region" aria-label="Mapa de las sucursales y de tu ubicación"></div>
+          <div class="cerca__panel">
+            <div class="app-head"><span class="ui-title">Cerca tuyo</span></div>
+            <button type="button" class="btn btn--secondary cerca__ubicarme" data-ubicarme>Usar mi ubicación</button>
+            <label class="cerca__cuantas">Comparar en las <input type="number" id="cercanas" min="1" max="47" value="5" inputmode="numeric"> sucursales más cercanas</label>
+            <p class="cerca__estado" role="status" data-cerca-estado>Tocá el mapa o usá tu ubicación para comparar solo en las sucursales cerca tuyo.</p>
+            <button type="button" class="link cerca__todas" data-todas hidden>Comparar en todas las sucursales</button>
+            <p class="cerca__nota">Tu ubicación no se guarda: solo se usa para este cálculo.</p>
+          </div>
+        </div>
         <div class="app__pane app__pane--list">
           <div class="buscador">
             <div class="app-head"><label class="ui-title" for="buscar">Agregá productos a tu lista</label><span class="ui-spacer"></span><span class="ui-meta" data-cuenta>8 productos</span></div>
@@ -394,6 +406,7 @@
 <script type="module" src="assets/motion/motion.js"></script>
 <script type="module" src="assets/layout/layout.js"></script>
 <script type="module" src="assets/diagrams/mount.js"></script>
+<script src="assets/vendor/leaflet/leaflet.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

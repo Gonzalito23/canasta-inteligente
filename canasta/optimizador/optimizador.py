@@ -34,9 +34,11 @@ Clave = tuple[float, int, tuple[int, ...]]
 
 def penalizaciones(canasta: Canasta, penalizacion: float | None = PENALIZACION) -> list[float]:
     """Penalización por unidad faltante de cada ítem: un monto fijo o, por defecto, el precio más
-    caro de ese producto entre las sucursales (RF-8.3)."""
+    caro de ese producto en la zona (RF-8.3), aunque solo se compare en algunas sucursales."""
     if penalizacion is not None:
         return [penalizacion] * len(canasta.items)
+    if canasta.maximos:
+        return list(canasta.maximos)
     return [max(p for p in fila if p is not None) for fila in canasta.precios]
 
 

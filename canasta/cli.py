@@ -4,11 +4,11 @@ import logging
 from pathlib import Path
 
 from canasta.config import (
-    ATRIBUCION, AVISO_PRECIOS, CENTRO, COSTO_FIJO, DATA_DIR, DB_PATH, K_COMERCIOS, K_MAXIMO, M_CANDIDATAS, MOCK_URL,
-    N_PROCESOS, NIVEL_LOG, RADIO_KM, UMBRAL_SIMILITUD, ConfigDescargas,
+    ATRIBUCION, AVISO_PRECIOS, CENTRO, COSTO_FIJO, DATA_DIR, DB_PATH, DISTANCIA_MAXIMA_KM, K_COMERCIOS, K_MAXIMO,
+    M_CANDIDATAS, MOCK_URL, N_PROCESOS, NIVEL_LOG, RADIO_KM, UMBRAL_SIMILITUD, ConfigDescargas,
 )
-from canasta.formato import direccion, nombre_cadena, nombre_sucursal, pesos
-from canasta.models import Fuente
+from canasta.formato import direccion, kilometros, nombre_cadena, nombre_sucursal, pesos
+from canasta.models import Cercania, Fuente, SinSucursalesCerca
 from canasta.zona import Zona
 
 
@@ -62,6 +62,10 @@ def main(argv: list[str] | None = None) -> None:
                        help="$ por unidad faltante (por defecto, el precio más caro de ese producto en la zona)")
     p_opt.add_argument("--procesos", type=int, default=N_PROCESOS,
                        help="procesos para evaluar las combinaciones (solo si son muchas)")
+    p_opt.add_argument("--cerca", nargs=2, type=float, metavar=("LAT", "LON"),
+                       help="tu ubicación, ej.: --cerca -38.0016 -57.5502")
+    p_opt.add_argument("--cercanas", type=int,
+                       help=f"comparar solo en las N sucursales más cercanas a --cerca (hasta {DISTANCIA_MAXIMA_KM:g} km)")
 
     args = parser.parse_args(argv)
     logging.basicConfig(level=args.log, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
@@ -139,6 +143,7 @@ def _optimizar(args) -> None:
         raise SystemExit(f"--k va de 1 a {K_MAXIMO}: es la cantidad máxima de sucursales en las que comprar.")
     if args.m < 1:
         raise SystemExit("--m tiene que ser al menos 1.")
+    cercania = _leer_cerca(args.cerca, args.cercanas)
     if not args.lista.exists():
         raise SystemExit(f"No existe la lista {args.lista}: escribí un archivo de texto con un producto por renglón.")
     if not args.db.exists():
@@ -147,7 +152,9 @@ def _optimizar(args) -> None:
     try:
         resultado = optimizar_lista(con, args.lista.read_text(encoding="utf-8"), k=args.k, m=args.m,
                                     costo_fijo=args.costo_fijo, penalizacion=args.penalizacion,
-                                    procesos=args.procesos)
+                                    procesos=args.procesos, cercania=cercania)
+    except SinSucursalesCerca as e:
+        raise SystemExit(f"{e} Revisá la ubicación que pasaste con --cerca LAT LON.") from None
     except ValueError as e:
         raise SystemExit(str(e)) from None
     finally:
@@ -155,10 +162,30 @@ def _optimizar(args) -> None:
     _imprimir_optimizacion(resultado)
 
 
+def _leer_cerca(cerca: list[float] | None, cercanas: int | None) -> Cercania | None:
+    """La ubicación y la cantidad de sucursales cercanas de --cerca y --cercanas: las dos o ninguna."""
+    if cerca is None and cercanas is None:
+        return None
+    if cerca is None or cercanas is None:
+        raise SystemExit("--cerca y --cercanas van juntas: pasá tu ubicación (--cerca LAT LON) y cuántas "
+                         "sucursales cercanas usar (--cercanas N).")
+    lat, lon = cerca
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise SystemExit("--cerca va como LAT LON (latitud entre -90 y 90, longitud entre -180 y 180), "
+                         "ej.: --cerca -38.0016 -57.5502")
+    if cercanas < 1:
+        raise SystemExit("--cercanas tiene que ser al menos 1.")
+    return Cercania(lat, lon, cercanas)
+
+
 def _imprimir_optimizacion(r) -> None:
     sucursales = {s.id: s for s in r.sucursales}
     mejor = r.mejor
     n = len(mejor.sucursales)
+    if r.cercanas:
+        c, lejos = len(r.cercanas), kilometros(r.cercanas[-1].distancia_km)
+        print(f"Comparando en tu sucursal más cercana (a {lejos}).\n" if c == 1 else
+              f"Comparando en tus {c} sucursales más cercanas (la más lejana, a {lejos}).\n")
     print(f"Mejor opción: {pesos(mejor.total)} en {n} sucursal{'es' if n > 1 else ''}")
     for i, s in enumerate(mejor.sucursales, 1):
         c = sucursales[s]

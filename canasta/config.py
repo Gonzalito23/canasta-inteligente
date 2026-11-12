@@ -36,7 +36,9 @@ K_MAXIMO = 3                # tope que aceptan la CLI y la API
 M_CANDIDATAS = 20           # sucursales candidatas (las mejores del modo A) entre las que se combina
 COSTO_FIJO = 0.0            # $ por cada sucursal adicional (traslado)
 PENALIZACION = None         # $ por unidad faltante; None = el precio más caro de ese producto en la zona
-TAM_CHUNK_OPTIMIZADOR = 5_000          # combinaciones por tarea enviada a un proceso (RF-8.5)
+CERCANAS = 5                # sucursales más cercanas que propone la web cuando se marca una ubicación
+DISTANCIA_MAXIMA_KM = 20.0  # solo cuentan como cercanas las que quedan a esta distancia o menos
+TAM_CHUNK_OPTIMIZADOR = 5_000         # combinaciones por tarea enviada a un proceso (RF-8.5)
 # Trabajo (combinaciones x ítems) desde el que conviene repartir entre procesos. Medido en E4:
 # arrancar el pool cuesta ~0,6 s; con 251.175 combinaciones y 10 ítems (2,5 millones) no se gana
 # nada, con 20 ítems (5 millones) ya es 1,5 veces más rápido. Una lista de 40 ítems con M = 30 y
