@@ -159,9 +159,12 @@
           <div class="cerca__mapa" data-mapa role="region" aria-label="Mapa de las sucursales y de tu ubicación"></div>
           <div class="cerca__panel">
             <div class="app-head"><span class="ui-title">Cerca tuyo</span></div>
-            <button type="button" class="btn btn--secondary cerca__ubicarme" data-ubicarme>Usar mi ubicación</button>
+            <div class="cerca__botones">
+              <button type="button" class="btn btn--secondary" data-ubicarme>Usar mi ubicación</button>
+              <button type="button" class="btn btn--primary" data-confirmar disabled>Confirmar ubicación</button>
+            </div>
             <label class="cerca__cuantas">Comparar en las <input type="number" id="cercanas" min="1" max="47" value="5" inputmode="numeric"> sucursales más cercanas</label>
-            <p class="cerca__estado" role="status" data-cerca-estado>Tocá el mapa o usá tu ubicación para comparar solo en las sucursales cerca tuyo.</p>
+            <p class="cerca__estado" role="status" data-cerca-estado>Tocá el mapa o usá tu ubicación, y confirmala para comparar solo en las sucursales cerca tuyo.</p>
             <button type="button" class="link cerca__todas" data-todas hidden>Comparar en todas las sucursales</button>
             <p class="cerca__nota">Tu ubicación no se guarda: solo se usa para este cálculo.</p>
           </div>
@@ -201,21 +204,21 @@
           </div>
           <div class="res" data-resultado aria-live="polite">
           <p class="res__total">$23.344,00</p>
-          <ol class="res__sucursales">
-            <li><b>1</b>Hipermercado Carrefour Mar del Plata</li>
-            <li><b>2</b>Cooperativa Obrera Limitada de Consumo y Vivienda Mar del Plata I</li>
-          </ol>
+          <ul class="res__sucursales">
+            <li style="background:hsl(150 80% 87%)">Hipermercado Carrefour Mar del Plata</li>
+            <li style="background:hsl(30 80% 87%)">Cooperativa Obrera Limitada de Consumo y Vivienda Mar del Plata I</li>
+          </ul>
           <table class="res__tabla">
-            <thead><tr><th scope="col">Producto</th><th scope="col">Suc.</th><th scope="col">Precio</th><th scope="col">Por kg, l o un</th><th scope="col">Subtotal</th></tr></thead>
+            <thead><tr><th scope="col">Producto</th><th scope="col">Precio</th><th scope="col">Por kg, l o un</th><th scope="col">Subtotal</th></tr></thead>
             <tbody>
-              <tr><td>2 x LECHE ENTERA 3 ULTRA P CASANTO SACHET X 1LT</td><td>2</td><td>$1.500,00</td><td>$1.500,00</td><td>$3.000,00</td></tr>
-              <tr><td>1 x YERBA MATE BAJO POLVO MANANITA 4FLEX X 1 KG</td><td>1</td><td>$4.900,00</td><td>$4.900,00</td><td>$4.900,00</td></tr>
-              <tr><td>1 x AZUCAR MOLIDA SUPERIOR LEDESMA BOLSA X 1 KG.</td><td>1</td><td>$1.639,00</td><td>$1.639,00</td><td>$1.639,00</td></tr>
-              <tr><td>1 x ARROZ LARGO FINO 00000 LUCCHETTI X 1 KG</td><td>1</td><td>$2.135,00</td><td>$2.135,00</td><td>$2.135,00</td></tr>
-              <tr><td>1 x FIDEOS SPAGHETTI N7 LUCCHETTI X 500 GRS</td><td>1</td><td>$1.445,00</td><td>$2.890,00</td><td>$1.445,00</td></tr>
-              <tr><td>1 x ACEITE GIRASOL COCINERO PET X 1.5 LT</td><td>1</td><td>$6.490,00</td><td>$4.326,67</td><td>$6.490,00</td></tr>
-              <tr><td>1 x DULCE DE LECHE CLASICO LA SERENISIMA X 400 GRS</td><td>2</td><td>$2.590,00</td><td>$6.475,00</td><td>$2.590,00</td></tr>
-              <tr><td>1 x VAINILLAS POZO X 80 GRS</td><td>1</td><td>$1.145,00</td><td>$14.312,50</td><td>$1.145,00</td></tr>
+              <tr style="background:hsl(30 80% 87%)" title="Cooperativa Obrera Limitada de Consumo y Vivienda Mar del Plata I"><td>2 x LECHE ENTERA 3 ULTRA P CASANTO SACHET X 1LT</td><td>$1.500,00</td><td>$1.500,00</td><td>$3.000,00</td></tr>
+              <tr style="background:hsl(150 80% 87%)" title="Hipermercado Carrefour Mar del Plata"><td>1 x YERBA MATE BAJO POLVO MANANITA 4FLEX X 1 KG</td><td>$4.900,00</td><td>$4.900,00</td><td>$4.900,00</td></tr>
+              <tr style="background:hsl(150 80% 87%)" title="Hipermercado Carrefour Mar del Plata"><td>1 x AZUCAR MOLIDA SUPERIOR LEDESMA BOLSA X 1 KG.</td><td>$1.639,00</td><td>$1.639,00</td><td>$1.639,00</td></tr>
+              <tr style="background:hsl(150 80% 87%)" title="Hipermercado Carrefour Mar del Plata"><td>1 x ARROZ LARGO FINO 00000 LUCCHETTI X 1 KG</td><td>$2.135,00</td><td>$2.135,00</td><td>$2.135,00</td></tr>
+              <tr style="background:hsl(150 80% 87%)" title="Hipermercado Carrefour Mar del Plata"><td>1 x FIDEOS SPAGHETTI N7 LUCCHETTI X 500 GRS</td><td>$1.445,00</td><td>$2.890,00</td><td>$1.445,00</td></tr>
+              <tr style="background:hsl(150 80% 87%)" title="Hipermercado Carrefour Mar del Plata"><td>1 x ACEITE GIRASOL COCINERO PET X 1.5 LT</td><td>$6.490,00</td><td>$4.326,67</td><td>$6.490,00</td></tr>
+              <tr style="background:hsl(30 80% 87%)" title="Cooperativa Obrera Limitada de Consumo y Vivienda Mar del Plata I"><td>1 x DULCE DE LECHE CLASICO LA SERENISIMA X 400 GRS</td><td>$2.590,00</td><td>$6.475,00</td><td>$2.590,00</td></tr>
+              <tr style="background:hsl(150 80% 87%)" title="Hipermercado Carrefour Mar del Plata"><td>1 x VAINILLAS POZO X 80 GRS</td><td>$1.145,00</td><td>$14.312,50</td><td>$1.145,00</td></tr>
             </tbody>
           </table>
           <ul class="res__ahorro">

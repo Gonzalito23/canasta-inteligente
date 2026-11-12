@@ -5,6 +5,7 @@
 // (cerca.js), el cálculo se hace solo en las sucursales más cercanas.
 
 import { iniciarCerca } from './cerca.js';
+import { colorDe } from './colores.js';
 
 const raiz = document.querySelector('[data-app]');
 if (raiz) iniciar(raiz);
@@ -27,6 +28,9 @@ function iniciar(app) {
 
   let sugeridas = [], marcada = -1, pedidoSug = 0, pedidoOpt = 0, esperaSug, esperaOpt;
   const cerca = iniciarCerca(document.querySelector('[data-cerca]'), () => recalcular());
+  // el resultado escrito en la página se recalcula al cargar: así trae los colores de cada sucursal
+  // y el mapa muestra dónde comprar
+  if (canasta.length) calcular();
 
   // --- sugerencias -------------------------------------------------------------------------
   entrada.addEventListener('input', () => {
@@ -216,28 +220,33 @@ function iniciar(app) {
 
   function dibujarResultado(d) {
     const m = d.mejor;
-    const numero = Object.fromEntries(m.sucursales.map((s, i) => [s.id, i + 1]));
     const n = m.sucursales.length;
+    const nombre = Object.fromEntries(m.sucursales.map(s => [s.id, s.nombre]));
     const total = parrafo(pesos(m.total), 'res__total');
-    const sucursales = document.createElement('ol');
+    // cada sucursal con su color pastel (colores.js): el mismo en su nombre, en sus filas y en el mapa
+    const sucursales = document.createElement('ul');
     sucursales.className = 'res__sucursales';
-    m.sucursales.forEach((s, i) => {
+    for (const s of m.sucursales) {
       const li = document.createElement('li');
-      const b = document.createElement('b');
-      b.textContent = i + 1;
-      li.append(b, s.nombre);
+      li.style.background = colorDe(s.id).fondo;
+      li.textContent = s.nombre;
       sucursales.append(li);
-    });
+    }
     const tabla = document.createElement('table');
     tabla.className = 'res__tabla';
-    tabla.innerHTML = '<thead><tr><th scope="col">Producto</th><th scope="col">Suc.</th><th scope="col">Precio</th><th scope="col">Por kg, l o un</th><th scope="col">Subtotal</th></tr></thead><tbody></tbody>';
+    tabla.innerHTML = '<thead><tr><th scope="col">Producto</th><th scope="col">Precio</th><th scope="col">Por kg, l o un</th><th scope="col">Subtotal</th></tr></thead><tbody></tbody>';
     const cuerpo = tabla.querySelector('tbody');
     for (const c of m.detalle) {
       const tr = document.createElement('tr');
       const celdas = c.sucursal
-        ? [`${c.cantidad} x ${c.producto}`, numero[c.sucursal], pesos(c.precio), c.precio_por_unidad ? pesos(c.precio_por_unidad) : '-', pesos(c.subtotal)]
-        : [`${c.cantidad} x ${c.producto}`, '-', 'no lo tienen', '-', pesos(c.subtotal)];
-      if (!c.sucursal) tr.className = 'is-falta';
+        ? [`${c.cantidad} x ${c.producto}`, pesos(c.precio), c.precio_por_unidad ? pesos(c.precio_por_unidad) : '-', pesos(c.subtotal)]
+        : [`${c.cantidad} x ${c.producto}`, 'no lo tienen', '-', pesos(c.subtotal)];
+      if (c.sucursal) {
+        tr.style.background = colorDe(c.sucursal).fondo;
+        tr.title = nombre[c.sucursal];        // el color ya dice dónde; el nombre, al pasar el mouse
+      } else {
+        tr.className = 'is-falta';
+      }
       for (const v of celdas) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
       cuerpo.append(tr);
     }

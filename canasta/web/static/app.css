@@ -19,17 +19,23 @@
 .app > .cerca { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--s-5); overflow: visible; border-bottom: 1px solid var(--u-line); }
 .cerca__mapa { height: 340px; border-radius: var(--u-r2); border: 1px solid var(--u-line-2); background: var(--u-fill-2); z-index: 0; font: 400 13px/1.4 var(--font-text); }
 .cerca__panel { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); }
-.cerca__ubicarme { min-height: 44px; }
+.cerca__botones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.cerca__botones .btn { min-height: 44px; }
+.cerca__botones .btn:disabled { opacity: .45; cursor: not-allowed; }
+.cerca__mapa.is-editando { cursor: crosshair; }
 .cerca__cuantas { font-size: 14px; line-height: 2.2; }
 .cerca__cuantas input { width: 4.5em; height: 44px; margin: 0 4px; padding: 0 8px; border: 1px solid var(--u-line-2); border-radius: var(--u-r3); background: var(--u-bg); font: 400 16px/1 var(--font-text); color: var(--u-ink); text-align: center; }
 .cerca__cuantas input:focus-visible { outline: 2px solid var(--p-action); outline-offset: 2px; }
 .cerca__estado { margin: 0; font-size: 13px; color: var(--u-ink); }
 .cerca__todas { min-height: 44px; padding: 0; border: 0; background: none; font: 500 14px/1 var(--font-text); color: var(--p-action); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .cerca__nota { margin: auto 0 0; font-size: 12px; color: var(--u-muted); }
-/* quien compra: un punto con aro; las sucursales de la mejor opción, con su número */
-.cerca__yo { border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .25), 0 2px 6px rgb(0 0 0 / .35); cursor: grab; }
-.leaflet-tooltip.cerca__numero { padding: 0; background: transparent; border: 0; box-shadow: none; color: #fff; font: 600 12px/1 var(--font-text); }
-.leaflet-tooltip.cerca__numero::before { display: none; }
+/* quien compra: un punto con aro (con borde punteado mientras no se confirma); las sucursales de la
+   mejor opción, con su nombre en su color */
+.cerca__yo { border-radius: 50%; background: #1a73e8; border: 3px dashed #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .25), 0 2px 6px rgb(0 0 0 / .35); cursor: grab; }
+.cerca__yo.is-fija { border-style: solid; cursor: default; }
+.leaflet-tooltip.cerca__etiqueta { padding: 0; background: transparent; border: 0; box-shadow: none; }
+.leaflet-tooltip.cerca__etiqueta::before { display: none; }
+.cerca__nombre { display: block; width: max-content; max-width: 180px; padding: 3px 8px; border: 1.5px solid; border-radius: 8px; color: #0a0a0a; font: 500 12px/1.25 var(--font-text); white-space: normal; text-align: center; box-shadow: 0 2px 6px rgb(0 0 0 / .2); }
 
 /* el buscador con sugerencias */
 .buscador { position: relative; }
@@ -75,11 +81,15 @@
 
 /* el resultado */
 .res__total { margin: 0; font: var(--display-weight) 40px/1.05 var(--font-display); letter-spacing: var(--display-tracking); font-variant-numeric: tabular-nums; }
-.res__sucursales { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
-.res__sucursales b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--u-ink); color: var(--u-bg); font-size: 12px; font-weight: 500; }
+/* cada sucursal de la mejor opción, con su color pastel; las filas de la tabla llevan el mismo color */
+.res__sucursales { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+.res__sucursales li { padding: 6px 12px; border-radius: 999px; background: var(--u-fill-2); color: #0a0a0a; }
 .res__tabla { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .res__tabla th { text-align: left; font-weight: 500; color: var(--u-muted); font-size: 12px; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--u-line-2); }
 .res__tabla td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--u-line); vertical-align: top; }
+.res__tabla tr[style] td { color: #0a0a0a; }
+.res__tabla td:first-child { padding-left: 8px; }
+.res__tabla th:first-child { padding-left: 8px; }
 .res__tabla td:first-child { overflow-wrap: anywhere; }
 .res__tabla th:not(:first-child), .res__tabla td:not(:first-child) { text-align: right; white-space: nowrap; }
 .res__tabla .is-falta td { color: #a33a1d; }
@@ -106,7 +116,7 @@
   .app > .app__pane { padding: var(--s-4); }
   .app-head:has(.combinar) { flex-wrap: wrap; row-gap: var(--s-2); }
   .res__total { font-size: 30px; }
-  .res__tabla th:nth-child(4), .res__tabla td:nth-child(4) { display: none; }
+  .res__tabla th:nth-child(3), .res__tabla td:nth-child(3) { display: none; }   /* por kg, l o un */
 }
 
 /* --- Las piezas de las tarjetas ------------------------------------------------------------ */

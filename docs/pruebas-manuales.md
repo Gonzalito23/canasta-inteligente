@@ -248,12 +248,18 @@ precios informados por las cadenas. Para probar:
 
 Con `python -m canasta.web` corriendo, abrir http://127.0.0.1:8000/#lista.
 
-- El mapa muestra las 47 sucursales en gris. Tocar el mapa cerca de tu casa: aparece un punto azul,
-  las 5 sucursales más cercanas se pintan de verde y el resultado dice «En tus 5 sucursales más
-  cercanas, hasta X km». Las de la mejor opción llevan su número, como en la tabla.
-- Cambiar el 5 por otro número o arrastrar el punto: el resultado se vuelve a calcular.
-- «Usar mi ubicación»: el navegador pide permiso. En una computadora suele ubicar por internet; si
-  te deja a más de 20 km de todas las sucursales, la página pide marcar la ubicación tocando el mapa.
-  Si la marcás a mano lejos de la ciudad, dice que no hay sucursales a menos de 20 km.
+- El mapa muestra las 47 sucursales en gris; las de la mejor opción, con su nombre y su color. Cada
+  sucursal tiene un color pastel (al azar en cada carga de la página): el mismo en su nombre arriba
+  del resultado, en las filas de la tabla que se compran ahí y en el mapa.
+- La rueda del mouse hace zoom cuando el puntero está sobre el mapa.
+- Tocar el mapa cerca de tu casa: aparece un punto azul con borde punteado, que se puede arrastrar o
+  mover con otro clic. Todavía no se calcula nada. «Confirmar ubicación»: el punto queda fijo, las 5
+  sucursales más cercanas se pintan de verde y el resultado dice «En tus 5 sucursales más cercanas,
+  hasta X km». Los clics en el mapa ya no mueven el punto; para moverlo, «Cambiar ubicación».
+- Cambiar el 5 por otro número: el resultado se vuelve a calcular.
+- «Usar mi ubicación»: el navegador pide permiso y propone esa ubicación (hay que confirmarla). En
+  una computadora suele ubicar por internet; si te deja a más de 20 km de todas las sucursales, la
+  página pide marcar la ubicación en el mapa. Si la marcás a mano lejos de la ciudad, dice que no
+  hay sucursales a menos de 20 km.
 - «Comparar en todas las sucursales» vuelve a calcular con las 47.
 - Sin internet no se ven las calles, pero los puntos y el cálculo funcionan igual.
