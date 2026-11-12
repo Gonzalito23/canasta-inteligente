@@ -1,8 +1,8 @@
 // Canasta Inteligente: la herramienta de la página. Busca productos mientras se escribe
 // (GET /sugerencias), arma la canasta con sus cantidades y la vuelve a calcular en cada cambio
-// (POST /optimizar con los productos elegidos). La página trae el resultado de la lista inicial
-// ya escrito, así se ve completo aunque este script no corra. Con una ubicación en el mapa
-// (cerca.js), el cálculo se hace solo en las sucursales más cercanas.
+// (POST /optimizar con los productos elegidos). La lista arranca vacía y el botón "Limpiar lista"
+// la vuelve a dejar así. Con una ubicación en el mapa (cerca.js), el cálculo se hace solo en las
+// sucursales más cercanas.
 
 import { iniciarCerca } from './cerca.js';
 import { colorDe } from './colores.js';
@@ -23,14 +23,24 @@ function iniciar(app) {
   const ajustarPlegado = () => { if (plegable) plegable.open = !telefono.matches; };
   ajustarPlegado();
   telefono.addEventListener('change', ajustarPlegado);
-  const inicial = JSON.parse(document.getElementById('lista-inicial')?.textContent || '[]');
-  const canasta = inicial.map(([codigo, descripcion, presentacion, cantidad]) => ({ codigo, descripcion, presentacion, cantidad }));
+  const limpiar = app.querySelector('[data-limpiar]');
+  const canasta = [];            // { codigo, descripcion, presentacion, cantidad }: arranca vacía
 
   let sugeridas = [], marcada = -1, pedidoSug = 0, pedidoOpt = 0, esperaSug, esperaOpt;
   const cerca = iniciarCerca(document.querySelector('[data-cerca]'), () => recalcular());
-  // el resultado escrito en la página se recalcula al cargar: así trae los colores de cada sucursal
-  // y el mapa muestra dónde comprar
-  if (canasta.length) calcular();
+
+  // "Limpiar lista": saca todos los productos y lo escrito en el buscador. La ubicación del mapa
+  // queda como está.
+  limpiar.addEventListener('click', () => {
+    canasta.length = 0;
+    entrada.value = '';
+    clearTimeout(esperaSug);
+    pedidoSug++;                     // una sugerencia que todavía no llegó ya no se muestra
+    cerrar();
+    dibujarLista();
+    recalcular();
+    entrada.focus();
+  });
 
   // --- sugerencias -------------------------------------------------------------------------
   entrada.addEventListener('input', () => {
@@ -170,6 +180,7 @@ function iniciar(app) {
       return li;
     }));
     if (!canasta.length) items.append(fila('Tu lista está vacía: buscá un producto arriba.', 'items__vacio'));
+    limpiar.hidden = !canasta.length;
     cuenta.textContent = `${canasta.length} ${canasta.length === 1 ? 'producto' : 'productos'}`;
     if (resumen) resumen.textContent = canasta.length === 1 ? 'Ver el producto de tu lista' : `Ver los ${canasta.length} productos de tu lista`;
     if (enfocar) {
@@ -189,6 +200,7 @@ function iniciar(app) {
     const estado = resultado.querySelector('[data-estado]');
     if (!canasta.length) {
       resultado.replaceChildren(parrafo('Agregá productos a tu lista para ver dónde conviene comprarlos.', 'res__aviso'));
+      cerca.limpiar();               // sin lista no hay mejor opción que marcar en el mapa
       return;
     }
     if (estado) estado.textContent = 'Calculando…';

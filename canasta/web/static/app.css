@@ -64,6 +64,12 @@
 .cant output { min-width: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .item__quitar { color: var(--u-muted); }
 .items__vacio { color: var(--u-muted); padding: var(--s-3) 0; }
+/* "Limpiar lista": rojo, al final de la lista (blanco sobre este rojo: contraste 6:1) */
+.limpiar { align-self: flex-start; min-height: 44px; padding: 0 var(--s-4); border: 0; border-radius: 999px; background: #b42318; color: #fff; font: 500 14px/1 var(--font-text); cursor: pointer; transition: background-color .15s, transform .1s; }
+.limpiar:hover { background: #912018; }
+.limpiar:active { transform: translateY(1px); }
+.limpiar:focus-visible { outline: 2px solid #b42318; outline-offset: 2px; }
+.limpiar[hidden] { display: none; }
 /* en el teléfono la lista se pliega debajo del buscador (el resultado queda a la vista); desde 640 está
    siempre abierta y el resumen no se ve */
 .lista-items > summary { display: flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 500; cursor: pointer; }

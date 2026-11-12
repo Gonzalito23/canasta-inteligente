@@ -12,7 +12,7 @@ import { colorDe } from './colores.js';
 const GRIS = '#9a9a9a';
 
 export function iniciarCerca(raiz, alCambiar) {
-  const nada = { pedido: () => ({}), mostrar() {}, error: () => false };
+  const nada = { pedido: () => ({}), mostrar() {}, error: () => false, limpiar() {} };
   if (!raiz || !window.L) return nada;
 
   const caja = raiz.querySelector('[data-mapa]');
@@ -191,8 +191,11 @@ export function iniciarCerca(raiz, alCambiar) {
 
   function decir(texto) { estado.textContent = texto; }
 
+  // La lista quedó vacía: no hay mejor opción que mostrar (la ubicación queda como está).
+  function limpiar() { pintar([], []); }
+
   editar(true);
-  return { pedido, mostrar, error };
+  return { pedido, mostrar, error, limpiar };
 }
 
 function km(x) {
