@@ -12,7 +12,7 @@ python -m canasta ingesta
 ```
 
 Usa el modo concurrente (tarda ~25 s en un disco rígido). Al final tiene que decir `conteo OK`.
-Carga las sucursales de Mar del Plata y Batán (55 con el archivo del 7/11/2026, 47 de ellas con precios). La tabla muestra, por etapa, cuánto entró,
+Carga las sucursales de Mar del Plata y Batán (55 con el archivo del 19/11/2026, 47 de ellas con precios). La tabla muestra, por etapa, cuánto entró,
 cuánto salió y cuánto se descartó y por qué.
 
 ## 2. Ver qué hay cargado
