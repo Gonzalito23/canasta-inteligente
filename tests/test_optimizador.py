@@ -374,3 +374,12 @@ def test_sin_sucursales_a_menos_de_20_km(base):
     from canasta.optimizador.servicio import optimizar_lista
     with pytest.raises(SinSucursalesCerca, match="No hay sucursales a menos de 20 km"):
         optimizar_lista(base, "2 x leche entera 1 l\n", cercania=Cercania(-34.61, -58.43, 5))
+
+
+def test_sugerir_usa_el_ultimo_precio_de_cada_sucursal(base):
+    """Un precio viejo más barato (Vea, 1000, de hace un mes) no es el "desde" de la sugerencia."""
+    from canasta.optimizador.cargador import IndiceProductos
+    from tests.test_consultas import _precio_viejo
+    _precio_viejo(base)
+    s = IndiceProductos.desde(base).sugerir("leche entera serenisima 1")
+    assert s[0].codigo == "7790000000011" and s[0].desde == 1300

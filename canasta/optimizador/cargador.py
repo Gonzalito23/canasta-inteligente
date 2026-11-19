@@ -24,6 +24,7 @@ from collections import defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 
+from canasta.consultas import ULTIMAS_FECHAS
 from canasta.models import Canasta, Comercio, ItemLista, ItemResuelto, Sugerencia
 from canasta.pipeline.matching import normalizar_texto
 from canasta.pipeline.normalizacion import tamano_en_texto
@@ -73,15 +74,19 @@ def _formas(palabra: str) -> set[str]:
 
 
 def _productos(con: sqlite3.Connection) -> list[_Producto]:
-    """Todos los productos con precio, con las cadenas, sucursales y el precio más bajo de su grupo."""
-    filas = con.execute("""
+    """Todos los productos con precio, con las cadenas, sucursales y el precio más bajo de su grupo,
+    contando el precio vigente de cada sucursal (no los de fechas anteriores)."""
+    filas = con.execute(f"""
         WITH g AS (
             SELECT pr.id, COALESCE(e.grupo, pr.codigo) AS grupo
             FROM producto pr LEFT JOIN equivalencia e ON e.codigo = pr.codigo),
+        ultimas AS ({ULTIMAS_FECHAS}),
         stats AS (
             SELECT g.grupo, COUNT(DISTINCT c.cadena) AS cadenas, COUNT(DISTINCT p.comercio_id) AS sucursales,
                    MIN(COALESCE(p.precio_promo, p.precio_lista)) AS desde
-            FROM precio p JOIN g ON g.id = p.producto_id JOIN comercio c ON c.id = p.comercio_id
+            FROM ultimas u
+            JOIN precio p ON p.producto_id = u.producto_id AND p.comercio_id = u.comercio_id AND p.fecha = u.fecha
+            JOIN g ON g.id = p.producto_id JOIN comercio c ON c.id = p.comercio_id
             GROUP BY g.grupo)
         SELECT pr.id, pr.codigo, pr.descripcion, COALESCE(pr.marca, ''), pr.cantidad, pr.unidad,
                g.grupo, s.cadenas, s.sucursales, s.desde

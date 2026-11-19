@@ -50,3 +50,22 @@ def test_sucursales_con_precios(con):
     """Las dos sucursales del ZIP tienen precios (sin zona entra también Miramar), con sus coordenadas."""
     s = consultas.sucursales_con_precios(con)
     assert [(c.id, c.lat, c.lon) for c in s] == [("9-1-1", -38.0016, -57.5502), ("9-1-2", -38.2422, -57.7948)]
+
+
+# --- Con historial (RF-6.3) cuenta solo el último precio de cada sucursal ---------------------
+
+def _precio_viejo(con):
+    """Vea vendía la leche Serenísima más barata hace un mes (1000); hoy la vende a 1500."""
+    from canasta.models import FilaNormalizada
+    from canasta.pipeline.escritor import Escritor
+    e = Escritor(con)
+    e.guardar_lote([FilaNormalizada("9-1-1", "7790000000011", "7790000000011", "LECHE ENTERA SERENISIMA 1 L", "",
+                                    1.0, "l", 1000, None, "2026-10-01")])
+    e.confirmar()
+
+
+def test_buscar_usa_el_ultimo_precio_de_cada_sucursal(base):
+    _precio_viejo(base)
+    [r] = [x for x in consultas.buscar(base, "leche serenisima") if x.descripcion == "LECHE ENTERA SERENISIMA 1 L"]
+    assert (r.minimo, r.maximo) == (1300, 1600)                 # la promo de Carrefour, no el precio viejo de Vea
+    assert {d.cadena: d.precio for d in r.detalle}["Vea"] == 1500

@@ -8,6 +8,18 @@ from canasta.formato import presentacion
 from canasta.models import Comercio, ProductoMatching
 
 
+# La base guarda el historial (RF-6.3): el precio vigente de un producto en una sucursal es el de su
+# fecha más reciente, como en el optimizador (armar_canasta). Así no se muestra un precio viejo como
+# actual. Dos formas de la misma regla, según cuántos precios mira la consulta:
+# - ULTIMO_PRECIO: condición para el alias `p` de la tabla precio, cuando ya se filtraron pocos
+#   productos (una búsqueda): el índice único (producto, comercio, fecha) la resuelve al instante.
+# - ULTIMAS_FECHAS: la fecha más reciente de cada producto y sucursal, de una pasada, para unir con
+#   precio cuando se recorre la tabla entera (el índice de sugerencias): es más rápido que la condición.
+ULTIMO_PRECIO = ("p.fecha = (SELECT MAX(q.fecha) FROM precio q "
+                 "WHERE q.producto_id = p.producto_id AND q.comercio_id = p.comercio_id)")
+ULTIMAS_FECHAS = "SELECT producto_id, comercio_id, MAX(fecha) AS fecha FROM precio GROUP BY producto_id, comercio_id"
+
+
 @dataclass(slots=True)
 class PrecioEnCadena:
     cadena: str
@@ -41,7 +53,8 @@ def _sin_tildes(s: str) -> str:
 
 
 def buscar(con: sqlite3.Connection, texto: str, limite: int = 15, cadena: str | None = None) -> list[ResultadoBusqueda]:
-    """Productos cuya descripción o marca contiene todas las palabras de `texto`.
+    """Productos cuya descripción o marca contiene todas las palabras de `texto`, con su precio
+    vigente en cada sucursal (ULTIMO_PRECIO).
 
     Ordena por cantidad de cadenas que lo venden (los más comparables primero) y luego por precio.
     """
@@ -59,9 +72,9 @@ def buscar(con: sqlite3.Connection, texto: str, limite: int = 15, cadena: str | 
                MIN(COALESCE(p.precio_promo, p.precio_lista)), MAX(COALESCE(p.precio_promo, p.precio_lista)),
                COUNT(DISTINCT c.cadena)
         FROM producto pr
-        JOIN precio p   ON p.producto_id = pr.id
+        CROSS JOIN precio p ON p.producto_id = pr.id   -- CROSS: primero los productos con las palabras, después sus precios
         JOIN comercio c ON c.id = p.comercio_id
-        WHERE {where} {filtro_cadena}
+        WHERE {where} {filtro_cadena} AND {ULTIMO_PRECIO}
         GROUP BY pr.id
         ORDER BY COUNT(DISTINCT c.cadena) DESC, MIN(COALESCE(p.precio_promo, p.precio_lista))
         LIMIT ?""", (*params, limite)).fetchall()
@@ -69,14 +82,14 @@ def buscar(con: sqlite3.Connection, texto: str, limite: int = 15, cadena: str | 
 
 
 def _detalle(con: sqlite3.Connection, producto_id: int) -> list[PrecioEnCadena]:
-    """Por cada cadena, la sucursal más barata para ese producto."""
-    filas = con.execute("""
+    """Por cada cadena, la sucursal más barata para ese producto (con su precio vigente)."""
+    filas = con.execute(f"""
         SELECT cadena, nombre, precio FROM (
             SELECT c.cadena, c.nombre, COALESCE(p.precio_promo, p.precio_lista) AS precio,
                    ROW_NUMBER() OVER (PARTITION BY c.cadena
                                       ORDER BY COALESCE(p.precio_promo, p.precio_lista)) AS n
             FROM precio p JOIN comercio c ON c.id = p.comercio_id
-            WHERE p.producto_id = ?)
+            WHERE p.producto_id = ? AND {ULTIMO_PRECIO})
         WHERE n = 1 ORDER BY precio""", (producto_id,)).fetchall()
     return [PrecioEnCadena(*f) for f in filas]
 
