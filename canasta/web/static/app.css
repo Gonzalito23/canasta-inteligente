@@ -157,3 +157,14 @@
 .cadenas { margin-top: var(--s-7); }
 .cifras .t-stat { margin: 0; font-variant-numeric: tabular-nums; }
 .cifras .t-small { margin: 4px 0 0; }
+
+/* Logo (imagen con el nombre): bastante más alto que el texto que reemplaza, para que "Inteligente"
+   se lea; la barra crece para que entre (el alto de la barra es --nav, que usa también la portada) */
+:root { --nav: 104px; }
+.nav__logo img { height: 53px; width: auto; }
+.closing__links .nav__logo img { height: 90px; }
+@media (max-width: 639px) {
+  :root { --nav: 76px; }
+  .nav__logo img { height: 60px; }
+  .closing__links .nav__logo img { height: 100px; }
+}

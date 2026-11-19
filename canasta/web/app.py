@@ -131,6 +131,17 @@ def resultado_json(r: ResultadoOptimizacion) -> dict:
     }
 
 
+class _Estaticos(StaticFiles):
+    """Los archivos de la página, con «Cache-Control: no-cache»: el navegador guarda su copia pero
+    pregunta antes de usarla, y si no cambió el servidor responde 304 sin reenviarla. Sin esto, el
+    navegador reusa por su cuenta un estilo o una imagen viejos después de un cambio."""
+
+    def file_response(self, *args, **kwargs):
+        respuesta = super().file_response(*args, **kwargs)
+        respuesta.headers["Cache-Control"] = "no-cache"
+        return respuesta
+
+
 def crear_app(db_path: Path = DB_PATH) -> FastAPI:
     """Arma la aplicación sobre la base `db_path` (los tests usan una base propia)."""
     app = FastAPI(title="Canasta Inteligente",
@@ -231,7 +242,7 @@ def crear_app(db_path: Path = DB_PATH) -> FastAPI:
         return _html_pagina(lista, k, costo_fijo, cuerpo)
 
     # La página y su kit de diseño: al final, para que las rutas de arriba tengan prioridad.
-    app.mount("/", StaticFiles(directory=ESTATICOS, html=True, check_dir=False), name="pagina")
+    app.mount("/", _Estaticos(directory=ESTATICOS, html=True, check_dir=False), name="pagina")
     return app
 
 

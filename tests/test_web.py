@@ -163,3 +163,10 @@ def test_pagina_principal(cliente):
     for archivo in ("/cerca.js", "/assets/vendor/leaflet/leaflet.js", "/assets/vendor/leaflet/leaflet.css",
                     "/assets/vendor/leaflet/LICENSE"):
         assert cliente.get(archivo).status_code == 200, archivo
+
+
+@pytest.mark.parametrize("ruta", ["/", "/app.css", "/assets/logo/logo.png"])
+def test_la_pagina_se_revalida_siempre(cliente, ruta):
+    # Sin Cache-Control, el navegador reusa su copia vieja (un logo o un estilo ya cambiado) sin preguntar.
+    respuesta = cliente.get(ruta)
+    assert respuesta.status_code == 200 and respuesta.headers.get("cache-control") == "no-cache"
