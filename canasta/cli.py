@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 
 from canasta.config import (
-    ATRIBUCION, AVISO_PRECIOS, CENTRO, COSTO_FIJO, DATA_DIR, DB_PATH, DISTANCIA_MAXIMA_KM, K_COMERCIOS, K_MAXIMO,
+    ATRIBUCION, AVISO_PRECIOS, BASE_INICIAL, CENTRO, COSTO_FIJO, DATA_DIR, DB_PATH, DISTANCIA_MAXIMA_KM, K_COMERCIOS, K_MAXIMO,
     M_CANDIDATAS, MOCK_URL, N_PROCESOS, NIVEL_LOG, RADIO_KM, UMBRAL_SIMILITUD, ConfigDescargas,
 )
 from canasta.formato import direccion, kilometros, nombre_cadena, nombre_sucursal, pesos
@@ -24,7 +24,10 @@ def main(argv: list[str] | None = None) -> None:
                         help="nivel de detalle del registro (INFO: inicio, fin y contadores de cada etapa)")
     sub = parser.add_subparsers(dest="comando", required=True)
 
-    sub.add_parser("initdb", help="crear el esquema SQLite")
+    sub.add_parser("initdb", help="crear el esquema SQLite (una base vacía, si todavía no hay ninguna)")
+
+    p_emp = sub.add_parser("empaquetar", help="guardar la base en el ZIP que trae el repositorio")
+    p_emp.add_argument("--destino", type=Path, default=BASE_INICIAL, help="ZIP a generar")
 
     d = ConfigDescargas()
     p_ing = sub.add_parser("ingesta", help="leer o descargar, normalizar y guardar precios")
@@ -70,10 +73,19 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     logging.basicConfig(level=args.log, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
                         datefmt="%H:%M:%S")
+    if args.comando not in ("initdb", "empaquetar"):
+        from canasta.db.inicial import restaurar_base
+        if restaurar_base(args.db):
+            print("Base de datos inicial lista.")
+            print()
     if args.comando == "initdb":
         from canasta.db.conexion import init_db
         init_db(args.db)
         print("Base creada.")
+    elif args.comando == "empaquetar":
+        from canasta.db.inicial import empaquetar_base
+        bytes_zip = empaquetar_base(args.db, args.destino)
+        print(f"Base guardada en {args.destino} ({round(bytes_zip / 1_000_000)} MB).")
     elif args.comando == "ingesta":
         _ingesta(args)
     elif args.comando in ("resumen", "buscar"):

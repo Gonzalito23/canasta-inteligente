@@ -79,6 +79,14 @@ resumen = "Abre la base de datos {SQLite} siempre de la misma manera y crea sus 
 "init_db" = "Crea las tablas descritas en schema.sql si todavía no existen y actualiza las bases viejas."
 "_migrar" = "Actualiza una base creada con una versión anterior del sistema agregándole las columnas nuevas, sin borrar datos ({migración})."
 
+[modulos."canasta/db/inicial.py"]
+titulo = "Base incluida en el repositorio"
+resumen = "Permite usar el sistema apenas se descarga: el repositorio trae la base ya cargada y comprimida (data/canasta-inicial.zip), así nadie necesita bajar los archivos de SEPA para empezar."
+
+[modulos."canasta/db/inicial.py".funciones]
+"restaurar_base" = "Si la base principal todavía no existe, la crea descomprimiendo la que trae el repositorio. Nunca pisa una base que ya está, y no toca las bases propias de las pruebas o de --db. Si el archivo está dañado, pide volver a descargar el repositorio y no deja una base a medias."
+"empaquetar_base" = "Hace una copia compacta de la base y la guarda comprimida. Se usa para actualizar la base que trae el repositorio después de una ingesta."
+
 [modulos."canasta/pipeline/colectores.py"]
 titulo = "Etapa 1: descargas"
 resumen = "Descarga los archivos de las sucursales desde un servidor, muchos a la vez, usando {asyncio}. Si un pedido falla lo reintenta, esperando cada vez más; si no hay caso, lo anota como fallido y sigue con el resto."
@@ -211,7 +219,7 @@ resumen = "Lo que se ejecuta al escribir «python -m canasta ...» ({CLI}). Solo
 
 [modulos."canasta/cli.py".funciones]
 "_zip_mas_reciente" = "Busca en data/raw el ZIP de SEPA más nuevo, para no tener que escribir su nombre."
-"main" = "Define los comandos (initdb, ingesta, resumen, buscar, optimizar) y sus opciones, lee lo que escribió el usuario y ejecuta lo que corresponde. Con --log se elige el {nivel de registro}: con INFO se ve cuándo empieza y termina cada etapa y sus contadores."
+"main" = "Define los comandos (initdb, empaquetar, ingesta, resumen, buscar, optimizar) y sus opciones, lee lo que escribió el usuario y ejecuta lo que corresponde. Si la base principal todavía no existe, primero la crea con la que trae el repositorio (salvo initdb, que arma una vacía, y empaquetar). Con --log se elige el {nivel de registro}: con INFO se ve cuándo empieza y termina cada etapa y sus contadores."
 "_ingesta" = "Prepara y lanza una ingesta: valida las opciones (por ejemplo, que el {umbral} de --umbral esté entre 0 y 100); arma la fuente, la zona y la configuración de descargas; elige el modo secuencial o el concurrente, y muestra el reporte, las descargas fallidas y si el conteo dio bien."
 "_optimizar" = "Prepara y lanza el comando optimizar: valida las opciones (k entre 1 y 3, que exista la lista y la base, la ubicación de --cerca), llama al optimizador y muestra el resultado. Si no hay sucursales a 20 km de --cerca, pide revisar la ubicación."
 "_leer_cerca" = "Lee --cerca LAT LON y --cercanas N: tienen que venir las dos o ninguna, con una latitud y una longitud válidas y al menos una sucursal. Si algo falta o está mal, explica qué escribir."
@@ -478,7 +486,7 @@ resumen = "Ofrece desde el navegador lo mismo que la línea de comandos: la pág
 
 [modulos."canasta/web/__main__.py"]
 titulo = "Arranque de la web"
-resumen = "Lo que se ejecuta al escribir «python -m canasta.web»: levanta la página y la API en http://127.0.0.1:8000."
+resumen = "Lo que se ejecuta al escribir «python -m canasta.web»: si todavía no hay base, la crea con la que trae el repositorio, y levanta la página y la API en http://127.0.0.1:8000."
 
 [modulos."canasta/web/__main__.py".funciones]
 

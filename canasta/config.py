@@ -7,7 +7,9 @@ import psutil
 
 RAIZ = Path(__file__).resolve().parent.parent
 DATA_DIR = RAIZ / "data"
-DB_PATH = Path(os.environ.get("CANASTA_DB", DATA_DIR / "canasta.db"))
+DB_PRINCIPAL = DATA_DIR / "canasta.db"
+DB_PATH = Path(os.environ.get("CANASTA_DB", DB_PRINCIPAL))
+BASE_INICIAL = DATA_DIR / "canasta-inicial.zip"   # la base que trae el repositorio, lista para usar
 
 # Zona del MVP: Mar del Plata + Batán (partido de General Pueyrredon); deja afuera Miramar (~35 km).
 CENTRO = (-38.0055, -57.5426)
